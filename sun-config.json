@@ -21,19 +21,13 @@
       "name": "tline-tests",
       "path": "tests/main.sun",
       "type": "binary",
-      "export": false,
-      "compile_args": [
-        "--dynamic"
-      ]
+      "export": false
     },
     {
       "name": "plot-tests",
       "path": "tests/plots/main.sun",
       "type": "binary",
-      "export": false,
-      "compile_args": [
-        "--dynamic"
-      ]
+      "export": false
     }
   ],
   "package_id": "namo-robotics/sun_tline",
