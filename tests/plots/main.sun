@@ -4,9 +4,9 @@ function main() i32 {
 }
 manifest {
   libraries: [
-    "stdlib.moon",
-    "${namo-robotics/sun_ui}/lib/sun_ui.moon",
-    "${namo-robotics/sun_ui}/lib/sun_plot.moon"
+    "sun/stdlib",
+    "namo-robotics/sun_ui/sun_ui",
+    "namo-robotics/sun_ui/sun_plot"
   ],
   source_files: [
     "../../src/model.sun",
