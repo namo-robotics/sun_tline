@@ -2,12 +2,8 @@
 function main() i32 {
   return 0;
 }
+
 manifest {
-  libraries: [
-    "sun/stdlib",
-    "namo-robotics/sun_ui/sun_ui",
-    "namo-robotics/sun_ui/sun_plot"
-  ],
   source_files: [
     "../../src/model.sun",
     "../../src/state.sun",
@@ -16,4 +12,9 @@ manifest {
   test_files: [
     "curves.sun"
   ]
+  libraries: [
+    "sun/stdlib",
+    "namo-robotics/sun_ui/sun_ui",
+    "namo-robotics/sun_ui/sun_plot"
+  ],
 }

@@ -2,14 +2,17 @@
 function main() i32 {
   return 0;
 }
+
 manifest {
-  libraries: [
-    "sun/stdlib"
-  ], source_files: [
+  source_files: [
     "../src/model.sun",
     "../src/state.sun"
-  ], test_files: [
+  ],
+  test_files: [
     "model.sun",
     "state.sun"
   ]
+  libraries: [
+    "sun/stdlib"
+  ],
 }

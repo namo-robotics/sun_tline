@@ -1,4 +1,5 @@
 {
+  "package_id": "namo-robotics/sun_tline",
   "root": true,
   "entrypoints": [
     {
@@ -30,7 +31,6 @@
       "export": false
     }
   ],
-  "package_id": "namo-robotics/sun_tline",
   "dependencies": [
     {
       "type": "git",
