@@ -1,0 +1,47 @@
+<!-- Shared palette and control states, independent of window structure. -->
+<Views module="tline_theme">
+  <Resources name="resources">
+    <Color name="canvas" value="0x0b1220" />
+    <Color name="panelBackground" value="0x152135" />
+    <Color name="text" value="0xdce6f4" />
+    <Color name="mutedText" value="0x91a3bc" />
+    <Color name="fieldText" value="0xeaf2ff" />
+    <Color name="fieldBackground" value="0x23334b" />
+    <Color name="hoverBackground" value="0x36516f" />
+    <Color name="focusBackground" value="0x405f80" />
+    <Color name="disabledBackground" value="0x1c2b3e" />
+    <Color name="disabledText" value="0x6c8098" />
+    <Color name="accent" value="0x73e2cb" />
+    <Color name="accentHover" value="0x98efdc" />
+    <Color name="accentFocus" value="0xb5f6e8" />
+    <Color name="primaryText" value="0x082b2a" />
+    <Style name="base"><Normal font="Sans" fontSize="14" foregroundResource="text" borderWidth="0" radius="0" /></Style>
+    <Style name="surface"><Normal backgroundResource="canvas" /></Style>
+    <Style name="panel" basedOn="surface"><Normal backgroundResource="panelBackground" padding="12" /></Style>
+    <Style name="network" basedOn="panel"><Normal padding="6" borderWidth="1" /></Style>
+    <Style name="label"><Normal foregroundResource="mutedText" fontSize="12" /></Style>
+    <Style name="readout" basedOn="label"><Normal font="Monospace" /></Style>
+    <Style name="control">
+      <Normal backgroundResource="fieldBackground" foregroundResource="fieldText" padding="8" />
+      <Hover backgroundResource="hoverBackground" />
+      <Focus backgroundResource="focusBackground" />
+      <Disabled backgroundResource="disabledBackground" foregroundResource="disabledText" />
+    </Style>
+    <Style name="coefficient" basedOn="control"><Normal padding="2" fontSize="13" /></Style>
+    <Style name="primary" basedOn="control">
+      <Normal backgroundResource="accent" foregroundResource="primaryText" />
+      <Hover backgroundResource="accentHover" />
+      <Focus backgroundResource="accentFocus" />
+    </Style>
+    <Theme name="studio" basedOn="base">
+      <Default kind="Row" styleResource="surface" />
+      <Default kind="Column" styleResource="surface" />
+      <Default kind="Grid" styleResource="surface" />
+      <Default kind="Scroll" styleResource="surface" />
+      <Default kind="Label" styleResource="label" />
+      <Default kind="Button" styleResource="control" />
+      <Default kind="TextInput" styleResource="control" />
+      <Default kind="Select" styleResource="control" />
+    </Theme>
+  </Resources>
+</Views>

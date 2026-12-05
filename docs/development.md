@@ -122,7 +122,7 @@ development libraries, GTK4 development libraries, librsvg development libraries
 sun dep install --config sun-config.json --yes
 ./scripts/install-dependencies.sh
 ./build.sh --test                 # Sun-only physics and state tests
-./build.sh --plot-test            # Curve accuracy; needs sun_ui/sun_plot, no display
+./build.sh --plot-test            # Plot and XML-view checks; no display
 ./build.sh --build
 ./build/sun_tline
 ```
@@ -135,7 +135,7 @@ sun fmt --check src tests
 ```
 
 The dependency installer resolves the Git packages in `sun-config.json` and builds
-`sun_ui`, `sun_plot`, the GTK adapter, and `sun_gobject` with the application's
+`sun_ui`, `sun_plot`, `sun_viewc`, the GTK adapter, and `sun_gobject` with the application's
 compiler. Sun manages source checkouts and generated bindings under `.sun/`.
 Dependencies use SSH URLs and `main`; CI rewrites GitHub SSH URLs to HTTPS.
 Set a dependency's `version` to a branch, tag, or commit to select another revision.
@@ -146,17 +146,56 @@ the compiler version is recorded in `build/sun-version.txt`. CI retains these
 records with the packaged artifacts. `SUN_EXECUTABLE` selects the compiler for
 both dependency setup and application builds.
 
-`sun-config.json` declares the named products and native linking requirements.
+`sun-config.json` declares the named products and their generation/build scripts.
+`scripts/build_view.sh` supplies the GTK and drawing-host linker flags.
 The `build.sh` wrapper queries `sun describe` for their actual output paths and
 copies the GUI executable to `build/sun_tline` for packaging and manual use.
 The application requires the drawing APIs from the selected `sun_ui` revision.
 Legacy `SUN_UI_BUILD`, `SUN_GOBJECT_BUILD`, `SUN_UI_RELEASE`, and
 `SUN_GOBJECT_RELEASE` overrides are no longer used.
 
+## UI organization
+
+`src/sun_tline.view.xml` composes the window from section components.
+`src/components.view.xml` defines those sections and the reusable labeled field,
+including conditional controls, stable keys, and state bindings.
+`src/components.registry.xml` lists the component sources for `sun_viewc`.
+`src/theme.view.xml` owns the shared palette and control styles. The window is an
+XML component with a borrowed `app.State` parameter; the Sun wrapper installs its
+theme and calls that component.
+`src/view.sun` supplies display text and mounts the native drawing surfaces;
+`src/controls.sun` defines semantic actions and handles events. Physics remains in
+`model.sun`, application state in `state.sun`, and plot rendering in `plots.sun`.
+`src/main.sun` owns GTK setup, playback, and shutdown. Native acceptance checks live
+in `tests/native/acceptance.sun`, compiled into the application for `--self-test`.
+
+Like `sun_video_editor`, the GUI build runs the dependency-provided `sun_viewc`
+through `scripts/generate_view.sh`. It compiles the XML and included theme to
+`$SUN_BUILD/generated/sun_tline.view.sun`, then compiles that source into the
+application. Edit the XML sources, never the generated Sun. No XML files are
+needed at runtime. XML errors fail the build before application compilation.
+
+The current XML compiler does not support `Drawing` elements. The XML therefore
+uses three named, empty columns (`waves`, `input-circuit`, `output-circuit`) as
+slots. `controls.view` turns them into registered drawing elements before the view
+reaches the renderer; sizing and placement stay in XML.
+
+Keep sections in separate XML components instead of building one large generated
+function: this significantly reduces optimizer work. To inspect build costs, run
+`SUN_TIMINGS_DIR="$PWD/build/timings" ./build.sh --build` and read the generated JSON
+stage reports. The compiler reuses unchanged outputs based on their input hashes.
+
+`./build.sh --plot-test` also generates and tests the view without GTK. It checks
+conditional settings, selector bindings, drawing slots, the compact S-parameter
+matrix, and axis controls beneath the plots. `./build.sh --test` remains independent
+of UI generation. Native acceptance tests exercise the compiled XML controls too.
+
 ## UI identities and events
 
-Controls use descriptive keys scoped to their parent, such as `toolbar/run` and
-`network/matrix/s21`. `sun_ui` assigns the native integer identities and reuses them
+Controls use descriptive keys scoped to their parent, such as `toolbar-part/toolbar/run` and
+`circuit-part/circuit/network/matrix/s21`. XML components add stable parent scopes;
+reusable sidebar fields have an `input` child within their field key. `sun_ui`
+assigns the native integer identities and reuses them
 across updates. Keep keys stable when labels, values, or surrounding controls change.
 
 `controls.Action` names semantic actions independently of those keys. Numeric edits
@@ -218,6 +257,6 @@ sine impedance, undamped pulse energy, dissipative decay, input validation, boun
 history, and playback independence. Native tests exercise actual controls, every
 preset, document replacement, resizing, and resource cleanup.
 
-All simulation, UI, and test logic is Sun. YAML, JSON, SVG, desktop metadata, and
+All simulation, UI, and test logic is Sun. XML, YAML, JSON, SVG, desktop metadata, and
 small shell scripts provide configuration and packaging. There is no arbitrary
 circuit editor, distributed line loss, Windows release, or Intel macOS release.

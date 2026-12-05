@@ -1,0 +1,141 @@
+using std;
+using std.mem;
+
+/** Names semantic events independently of widget keys and internal native identities. */
+public module controls.Action {
+
+  public const EditField: i64 = 8;
+  public const Run: i64 = 1;
+  public const Reset: i64 = 2;
+  public const SingleStep: i64 = 3;
+  public const Rescale: i64 = 4;
+  public const Slower: i64 = 5;
+  public const Faster: i64 = 6;
+  public const Components: i64 = 7;
+  public const SelectLoad: i64 = 20;
+  public const SelectWave: i64 = 21;
+  public const SelectPreset: i64 = 22;
+  public const SelectNetwork: i64 = 23;
+  public const SelectPlot: i64 = 24;
+  public const EditAxisMinimum: i64 = 25;
+  public const EditAxisMaximum: i64 = 26;
+}
+
+/** Names the registered surfaces shared by the UI and GTK host. */
+public module controls.Drawing {
+
+  public const Waves: i64 = 1;
+  public const InputCircuit: i64 = 2;
+  public const OutputCircuit: i64 = 3;
+}
+
+/** Translates semantic UI events into application operations. */
+public module controls {
+
+  /** Returns the option count for one selector action. */
+  public function choice_count(action: i64) i64 {
+    if (action == Action.SelectPlot) {
+      return app.PlotChoice.Count;
+    }
+    if (action == Action.SelectLoad) {
+      return app.LoadChoice.Count;
+    }
+    if (action == Action.SelectWave) {
+      return app.WaveChoice.Count;
+    }
+    if (action == Action.SelectNetwork) {
+      return app.NetworkChoice.Count;
+    }
+    if (action == Action.SelectPreset) {
+      return app.Preset.Count;
+    }
+    return 0;
+  }
+
+  /** Supplies descriptive option keys and labels without sharing numeric widget IDs. */
+  public function choice_name(action: i64, index: i64) String throws {
+    if (action == Action.SelectPlot) {
+      return String(index == app.PlotChoice.Voltage ? "Voltage" : "Current");
+    }
+    if (action == Action.SelectLoad) {
+      return app.load_name(index);
+    }
+    if (action == Action.SelectWave) {
+      return app.wave_name(index);
+    }
+    if (action == Action.SelectNetwork) {
+      return String(index == app.NetworkChoice.OnePort ? "1-port" : "2-port");
+    }
+    return app.preset_name(index);
+  }
+
+  /** Applies one user action; invalid draft edits remain visible for correction. */
+  public function handle(
+    state: ref app.State,
+    event: const ref ui.Event,
+    queue: ref ui.EventQueue
+  ) void throws {
+    var a = make_heap_allocator();
+    state.revision += 1;
+    if (event.action == Action.EditAxisMinimum or event.action == Action.EditAxisMaximum) {
+      var lower = event.action == Action.EditAxisMinimum;
+      if (state.plot_index == app.PlotChoice.Current) {
+        state.current_axis.edit(lower, event.value.text.clone(a));
+      } else {
+        state.voltage_axis.edit(lower, event.value.text.clone(a));
+      }
+    } else if (event.action == Action.EditField) {
+      if (event.payload < 0 or event.payload >= app.Field.Count) {
+        return;
+      }
+      state.fields.set(event.payload, event.value.text.clone(a));
+      state.apply();
+    } else if (choice_count(event.action) > 0) {
+      for (var i: i64 = 0; i < choice_count(event.action); i += 1) {
+        if (event.value.selection.equals(ui.Key(choice_name(event.action, i)))) {
+          if (event.action == Action.SelectPlot) {
+            state.plot_index = i;
+          } else if (event.action == Action.SelectPreset) {
+            state.preset(i);
+          } else {
+            if (event.action == Action.SelectLoad) {
+              state.load_index = i;
+            } else if (event.action == Action.SelectWave) {
+              state.wave_index = i;
+            } else {
+              state.network_index = i;
+            }
+            state.apply();
+          }
+          return;
+        }
+      }
+    } else if (event.action == Action.Run) {
+      state.running = not state.running;
+      state.message = String(
+        state.running ? "Running — physical time is slowed for visualization." : "Paused."
+      );
+    } else if (event.action == Action.Reset) {
+      state.reset();
+    } else if (event.action == Action.SingleStep) {
+      state.running = false;
+      state.credit = 0.0;
+      state.advance(1);
+    } else if (event.action == Action.Rescale) {
+      state.rescale();
+    } else if (event.action == Action.Slower) {
+      state.speed *= 0.5;
+      if (state.speed < 0.0625) {
+        state.speed = 0.0625;
+      }
+    } else if (event.action == Action.Faster) {
+      state.speed *= 2.0;
+      if (state.speed > 8.0) {
+        state.speed = 8.0;
+      }
+    } else if (event.action == Action.Components) {
+      state.components = event.value.boolean;
+    }
+    return;
+  }
+}

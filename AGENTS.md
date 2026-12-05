@@ -16,3 +16,9 @@ requirements first with `sun dep install --config sun-config.json --yes`.
 Sun manages cached checkouts; never edit the cache or import sibling checkouts. Do not publish
 upstream changes, create issues or pull requests, or change Git history without an
 explicit user request. Preserve unrelated working-tree changes.
+
+Edit window composition in `src/sun_tline.view.xml`, sections in
+`src/components.view.xml`, and styles in `src/theme.view.xml`. Keep generated
+functions small by composing XML components; large functions slow optimization.
+The build generates Sun views under `$SUN_BUILD/generated`; do not edit generated code.
+Use `./build.sh --plot-test` for headless plot and XML-view checks.

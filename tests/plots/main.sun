@@ -7,10 +7,14 @@ manifest {
   source_files: [
     "../../src/model.sun",
     "../../src/state.sun",
-    "../../src/plots.sun"
+    "../../src/plots.sun",
+    "../../src/controls.sun",
+    "../../src/view.sun",
+    "$SUN_BUILD/generated/sun_tline.view.sun"
   ],
   test_files: [
-    "curves.sun"
+    "curves.sun",
+    "views.sun"
   ]
   libraries: [
     "sun/stdlib",

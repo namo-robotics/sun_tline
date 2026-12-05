@@ -1,220 +1,11 @@
 using std;
 using std.mem;
 
-/** Names semantic events independently of widget keys and internal native identities. */
-public module controls.Action {
-
-  public const EditField: i64 = 8;
-  public const Run: i64 = 1;
-  public const Reset: i64 = 2;
-  public const SingleStep: i64 = 3;
-  public const Rescale: i64 = 4;
-  public const Slower: i64 = 5;
-  public const Faster: i64 = 6;
-  public const Components: i64 = 7;
-  public const SelectLoad: i64 = 20;
-  public const SelectWave: i64 = 21;
-  public const SelectPreset: i64 = 22;
-  public const SelectNetwork: i64 = 23;
-  public const SelectPlot: i64 = 24;
-  public const EditAxisMinimum: i64 = 25;
-  public const EditAxisMaximum: i64 = 26;
-}
-
-/** Names the registered surfaces shared by the UI and GTK host. */
-public module controls.Drawing {
-
-  public const Waves: i64 = 1;
-  public const InputCircuit: i64 = 2;
-  public const OutputCircuit: i64 = 3;
-}
-
-/** Describes controls and translates semantic events into application operations. */
+/** Supplies presentation values and connects XML drawing slots to native surfaces. */
 public module controls {
 
-  /** Applies the studio palette to controls while preserving native focus and hover feedback. */
-  function style(element: ref ui.Element) void throws {
-    element.style.normal.foreground = 0xdce6f4;
-    element.style.normal.font = String("Sans");
-    element.style.normal.font_size = 14;
-    element.style.normal.border_width = 0;
-    element.style.normal.radius = 0;
-    if (element.container() or element.kind == ui.Kind.Drawing) {
-      element.style.normal.background = 0x0b1220;
-    }
-    if (element.kind == ui.Kind.Label) {
-      element.horizontal = ui.Align.Start;
-      element.style.normal.foreground = 0x91a3bc;
-      element.style.normal.font_size = 12;
-    }
-    if (element.key.equals(ui.Key(String("active-waveform"))) or
-      element.key.equals(ui.Key(String("time"))) or element.key.equals(ui.Key(String("transit"))) or
-      element.key.equals(ui.Key(String("step")))) {
-      element.style.normal.font = String("Monospace");
-    }
-    if (element.kind == ui.Kind.Button or element.kind == ui.Kind.TextInput or
-      element.kind == ui.Kind.Select) {
-      element.style.normal.background = 0x23334b;
-      element.style.normal.foreground = 0xeaf2ff;
-      element.style.normal.padding = 8;
-      element.style.hover.background = 0x36516f;
-      element.style.focus.background = 0x405f80;
-      element.style.disabled.background = 0x1c2b3e;
-      element.style.disabled.foreground = 0x6c8098;
-    }
-    if (element.kind == ui.Kind.TextInput and element.action == Action.EditField and
-      element.payload >= app.Field.S11 and element.payload <= app.Field.S22) {
-      element.style.normal.padding = 2;
-      element.style.normal.font_size = 13;
-    }
-    if (element.key.equals(ui.Key(String("settings"))) or
-      element.key.equals(ui.Key(String("toolbar")))) {
-      element.style.normal.background = 0x152135;
-      element.style.normal.padding = 12;
-    }
-    if (element.key.equals(ui.Key(String("root")))) {
-      element.style.normal.padding = 12;
-    }
-    if (element.key.equals(ui.Key(String("network")))) {
-      element.style.normal.border_width = 1;
-      element.style.normal.background = 0x152135;
-      element.style.normal.padding = 6;
-      element.spacing = 4;
-      element.expand_x = false;
-      element.vertical = ui.Align.Center;
-    }
-    if (element.key.equals(ui.Key(String("circuit")))) {
-      element.spacing = 0;
-    }
-    if (element.key.equals(ui.Key(String("experiment-heading")))) {
-      element.style.normal.foreground = 0x73e2cb;
-    }
-    if (element.kind == ui.Kind.Button and element.action == Action.Run) {
-      element.style.normal.background = 0x73e2cb;
-      element.style.normal.foreground = 0x082b2a;
-      element.style.hover.background = 0x98efdc;
-      element.style.focus.background = 0xb5f6e8;
-    }
-
-    return;
-  }
-
-  /** Appends a layout container and returns its parent index. */
-  function box(view: ref ui.View, parent: i64, key: String, kind: ui.Kind) i64 throws {
-    var e = ui.Element(ui.Key(key), kind);
-    e.spacing = 8;
-    e.expand_x = true;
-    if (e.key.equals(ui.Key(String("root"))) or e.key.equals(ui.Key(String("body"))) or
-      e.key.equals(ui.Key(String("content")))) {
-      e.expand_y = true;
-    }
-    if (e.key.equals(ui.Key(String("root")))) {
-      e.margin = 0;
-    }
-    return view.append(parent, e);
-  }
-
-  /** Appends a text label. */
-  function label(view: ref ui.View, parent: i64, key: String, text: String) void throws {
-    var e = ui.Element(ui.Key(key), ui.Kind.Label);
-    e.text = text;
-    view.append(parent, e);
-
-    return;
-  }
-
-  /** Reserves a stable horizontal slot so changing numeric text cannot move adjacent readouts. */
-  function readout(
-    view: ref ui.View,
-    parent: i64,
-    key: String,
-    width: i32,
-    text: String
-  ) void throws {
-    var e = ui.Element(ui.Key(key), ui.Kind.Label);
-    while (text.length() < _convert<i64>(width / 8)) {
-      text.append(" ");
-    }
-    e.text = text;
-    e.width = width;
-    view.append(parent, e);
-
-    return;
-  }
-
-  /** Appends an action button with a stable key. */
-  function button(
-    view: ref ui.View,
-    parent: i64,
-    key: String,
-    action: i64,
-    text: String
-  ) void throws {
-    var e = ui.Element(ui.Key(key), ui.Kind.Button);
-    e.text = text;
-    e.action = action;
-    view.append(parent, e);
-
-    return;
-  }
-
-  /** Returns the option count for one selector action. */
-  function choice_count(action: i64) i64 {
-    if (action == Action.SelectPlot) {
-      return app.PlotChoice.Count;
-    }
-    if (action == Action.SelectLoad) {
-      return app.LoadChoice.Count;
-    }
-    if (action == Action.SelectWave) {
-      return app.WaveChoice.Count;
-    }
-    if (action == Action.SelectNetwork) {
-      return app.NetworkChoice.Count;
-    }
-    return app.Preset.Count;
-  }
-
-  /** Supplies descriptive option keys and labels without sharing numeric widget IDs. */
-  function choice_name(action: i64, index: i64) String throws {
-    if (action == Action.SelectPlot) {
-      return String(index == app.PlotChoice.Voltage ? "Voltage" : "Current");
-    }
-    if (action == Action.SelectLoad) {
-      return app.load_name(index);
-    }
-    if (action == Action.SelectWave) {
-      return app.wave_name(index);
-    }
-    if (action == Action.SelectNetwork) {
-      return String(index == app.NetworkChoice.OnePort ? "1-port" : "2-port");
-    }
-    return app.preset_name(index);
-  }
-
-  /** Appends a controlled selector with descriptive option keys. */
-  function select(
-    view: ref ui.View,
-    parent: i64,
-    key: String,
-    action: i64,
-    selected: i64
-  ) void throws {
-    var e = ui.Element(ui.Key(key), ui.Kind.Select);
-    e.selected = selected;
-    e.action = action;
-    var a = make_heap_allocator();
-    for (var i: i64 = 0; i < choice_count(action); i += 1) {
-      var name = choice_name(action, i);
-      e.choices.push(ui.Choice(ui.Key(name.clone(a)), name));
-    }
-    view.append(parent, e);
-
-    return;
-  }
-
   /** Names each physical field or dimensionless scattering coefficient. */
-  function field_name(index: i64, two_port: bool) String throws {
+  public function field_name(index: i64, two_port: bool) String throws {
     if (index == app.Field.Amplitude) {
       return String("Source amplitude (V)");
     }
@@ -260,179 +51,16 @@ public module controls {
     return String(two_port ? "Cells per line (32–16384)" : "Line cells (32–16384)");
   }
 
-  /** Appends a labeled numeric draft field with its stable control identity. */
-  function field(
-    view: ref ui.View,
-    parent: i64,
-    state: const ref app.State,
-    index: i64
-  ) void throws {
-    var a = make_heap_allocator();
-    label(
-      view,
-      parent,
-      `${app.field_key(index)}-label`,
-      field_name(index, state.network_index == app.NetworkChoice.TwoPort)
-    );
-    var input = ui.Element(ui.Key(app.field_key(index)), ui.Kind.TextInput);
-    input.text = state.fields[index].clone(a);
-    input.action = Action.EditField;
-    input.payload = index;
-    view.append(parent, input);
-    return;
+  /** Pads changing readouts to keep adjacent status text stationary. */
+  public function padded(text: String, width: i32) String throws {
+    while (text.length() < _convert<i64>(width / 8)) {
+      text.append(" ");
+    }
+    return text;
   }
 
-  /** Displays editable bounds for the selected quantity without mixing them with circuit settings. */
-  function axis_fields(
-    view: ref ui.View,
-    parent: i64,
-    axis: const ref app.AxisRange,
-    current: bool
-  ) void throws {
-    var a = make_heap_allocator();
-    var row = box(view, parent, String("axis-inputs"), ui.Kind.Row);
-    label(view, row, String("axis-heading"), String(current ? "Y limits (A)" : "Y limits (V)"));
-    label(
-      view,
-      row,
-      String("y-min-label"),
-      String("Min")
-    );
-    var lower = ui.Element(ui.Key(String("y-min")), ui.Kind.TextInput);
-    lower.text = axis.minimum_text.clone(a);
-    lower.action = Action.EditAxisMinimum;
-    view.append(row, lower);
-    label(
-      view,
-      row,
-      String("y-max-label"),
-      String("Max")
-    );
-    var upper = ui.Element(ui.Key(String("y-max")), ui.Kind.TextInput);
-    upper.text = axis.maximum_text.clone(a);
-    upper.action = Action.EditAxisMaximum;
-    view.append(row, upper);
-    if (not axis.error.is_empty()) {
-      label(view, parent, String("axis-error"), axis.error.clone(a));
-    }
-    return;
-  }
-
-  /** Places native coefficient editors inside the circuit's two-port block. */
-  function network_block(view: ref ui.View, parent: i64, state: const ref app.State) void throws {
-    var a = make_heap_allocator();
-    var block = box(view, parent, String("network"), ui.Kind.Column);
-    label(view, block, String("ports"), String("1    S-parameters    2"));
-    var matrix = ui.Element(ui.Key(String("matrix")), ui.Kind.Grid);
-    matrix.spacing = 4;
-    for (var row: i64 = 0; row < 4; row += 1) {
-      matrix.rows.push(ui.Track(ui.TrackKind.Auto, 0));
-    }
-    matrix.columns.push(ui.Track(ui.TrackKind.Fixed, 88));
-    matrix.columns.push(ui.Track(ui.TrackKind.Fixed, 88));
-    var grid = view.append(block, matrix);
-    for (var index: i64 = app.Field.S11; index <= app.Field.S22; index += 1) {
-      var column: i32 = index >= app.Field.S12 ? 1 : 0;
-      var row: i32 = index == app.Field.S21 or index == app.Field.S22 ? 2 : 0;
-      var caption = ui.Element(ui.Key(`${app.field_key(index)}-label`), ui.Kind.Label);
-      caption.text = String(
-        index == app.Field.S11 ? "S11" : index == app.Field.S21 ? "S21" : index == app.Field.S12 ? "S12" : "S22"
-      );
-      caption.row = row;
-      caption.column = column;
-      view.append(grid, caption);
-      var input = ui.Element(ui.Key(app.field_key(index)), ui.Kind.TextInput);
-      input.text = state.fields[index].clone(a);
-      input.tooltip = `${field_name(index, true)} — signed real coefficient, not dB`;
-      input.action = Action.EditField;
-      input.payload = index;
-      input.row = row + 1;
-      input.column = column;
-      input.width = 88;
-      view.append(grid, input);
-    }
-    label(
-      view,
-      block,
-      String("reference-impedance"),
-      `Zref = ${state.fields[app.Field.Impedance]} ohm`
-    );
-    return;
-  }
-
-  /** Mounts a responsive circuit segment beside the native network editor. */
-  function circuit_segment(view: ref ui.View, parent: i64, key: String, id: i64) void throws {
-    var drawing = ui.Element(ui.Key(key), ui.Kind.Drawing);
-    drawing.drawing_id = id;
-    drawing.expand_x = true;
-    drawing.min_width = 140;
-    drawing.height = 160;
-    drawing.vertical = ui.Align.Center;
-    view.append(parent, drawing);
-    return;
-  }
-
-  /** Creates the complete single-window view from borrowed application state. */
-  public function view(state: const ref app.State) ui.View throws {
-    var a = make_heap_allocator();
-    var v = ui.View(a);
-    var root = box(v, -1, String("root"), ui.Kind.Column);
-    var toolbar = box(v, root, String("toolbar"), ui.Kind.Row);
-    button(v, toolbar, String("run"), Action.Run, String(state.running ? "Pause" : "Run"));
-    button(v, toolbar, String("reset"), Action.Reset, String("Reset"));
-    button(v, toolbar, String("single-step"), Action.SingleStep, String("Single step"));
-    button(v, toolbar, String("rescale"), Action.Rescale, String("Rescale"));
-    button(v, toolbar, String("slower"), Action.Slower, String("Slower"));
-    button(v, toolbar, String("faster"), Action.Faster, String("Faster"));
-    label(v, toolbar, String("speed"), `${state.speed} line transit/s`);
-    var check = ui.Element(ui.Key(String("components")), ui.Kind.Checkbox);
-    check.text = String("Traveling components");
-    check.checked = state.components;
-    check.action = Action.Components;
-    v.append(toolbar, check);
-    select(v, toolbar, String("plot-quantity"), Action.SelectPlot, state.plot_index);
-    var body = box(v, root, String("body"), ui.Kind.Row);
-    var scroll = ui.Element(ui.Key(String("settings-scroll")), ui.Kind.Scroll);
-    scroll.width = 300;
-    scroll.expand_y = true;
-    var side = box(v, v.append(body, scroll), String("settings"), ui.Kind.Column);
-    label(v, side, String("experiment-heading"), String("EXPERIMENT"));
-    select(v, side, String("preset"), Action.SelectPreset, state.preset_index);
-    label(v, side, String("network-heading"), String("Network"));
-    select(v, side, String("network-mode"), Action.SelectNetwork, state.network_index);
-    label(v, side, String("load-heading"), String("Load circuit"));
-    select(v, side, String("load"), Action.SelectLoad, state.load_index);
-    label(v, side, String("waveform-heading"), String("Source waveform"));
-    select(v, side, String("waveform"), Action.SelectWave, state.wave_index);
-    if (state.wave_index == app.WaveChoice.SinePulse) {
-      label(v, side, String("sine-pulse-note"), String("One sine cycle, then zero."));
-    }
-    for (var i: i64 = 0; i < app.Field.S11; i += 1) {
-      if (state.field_visible(i)) {
-        field(v, side, state, i);
-      }
-    }
-    var content = box(v, body, String("content"), ui.Kind.Column);
-    if (state.network_index == app.NetworkChoice.TwoPort) {
-      label(v, content, String("title"), String("SUN TLINE / Lossless transmission lines"));
-      var circuit = box(v, content, String("circuit"), ui.Kind.Row);
-      circuit_segment(v, circuit, String("input-circuit"), Drawing.InputCircuit);
-      network_block(v, circuit, state);
-      circuit_segment(v, circuit, String("output-circuit"), Drawing.OutputCircuit);
-    }
-    var drawing = ui.Element(ui.Key(String("waves")), ui.Kind.Drawing);
-    drawing.drawing_id = Drawing.Waves;
-    drawing.expand_x = true;
-    drawing.expand_y = true;
-    drawing.min_width = 660;
-    drawing.min_height = state.network_index == app.NetworkChoice.TwoPort ? 340 : 420;
-    v.append(content, drawing);
-    var limits = box(v, content, String("axis-controls"), ui.Kind.Column);
-    if (state.plot_index == app.PlotChoice.Current) {
-      axis_fields(v, limits, state.current_axis, true);
-    } else {
-      axis_fields(v, limits, state.voltage_axis, false);
-    }
+  /** Describes the applied waveform even while configuration drafts are invalid. */
+  public function active_waveform(state: const ref app.State) String throws {
     var active_wave = String("Step");
     if (state.simulation.config.wave == tline.Wave.Pulse) {
       active_wave = `Pulse (${app.time_label(state.simulation.config.pulse)})`;
@@ -441,117 +69,40 @@ public module controls {
     } else if (state.simulation.config.wave == tline.Wave.SinePulse) {
       active_wave = `Sine pulse (${app.time_label(state.simulation.config.pulse)}, one cycle)`;
     }
-    var status = box(v, root, String("status"), ui.Kind.Row);
-    readout(v, status, String("active-waveform"), 300, active_wave);
-    readout(
-      v,
-      status,
-      String("time"),
-      190,
-      `t = ${app.time_label(state.simulation.time())}`
-    );
-    readout(
-      v,
-      status,
-      String("transit"),
-      220,
-      `line transit = ${app.time_label(state.simulation.config.transit())}`
-    );
-    readout(
-      v,
-      status,
-      String("step"),
-      190,
-      `step = ${state.simulation.steps}`
-    );
-    label(v, root, String("message"), state.message.clone(a));
-    label(
-      v,
-      root,
-      String("model-note"),
-      String(
-        "Lossless lines: resistance absorbs energy; reactive circuits may oscillate. Active networks can amplify or grow without settling."
-      )
-    );
-    for (var element: ref ui.Element in v.elements) {
-      style(element);
-    }
-    return v;
+    return padded(active_wave, 300);
   }
 
-  /** Applies one user action; invalid draft edits remain visible for correction. */
-  public function handle(
-    state: ref app.State,
-    event: const ref ui.Event,
-    queue: ref ui.EventQueue
-  ) void throws {
-    var a = make_heap_allocator();
-    state.revision += 1;
-    if (event.action == Action.EditAxisMinimum or event.action == Action.EditAxisMaximum) {
-      var lower = event.action == Action.EditAxisMinimum;
-      if (state.plot_index == app.PlotChoice.Current) {
-        state.current_axis.edit(lower, event.value.text.clone(a));
-      } else {
-        state.voltage_axis.edit(lower, event.value.text.clone(a));
-      }
-    } else if (event.action == Action.EditField) {
-      if (event.payload < 0 or event.payload >= app.Field.Count) {
-        return;
-      }
-      state.fields.set(event.payload, event.value.text.clone(a));
-      state.apply();
-    } else if (event.action == Action.SelectLoad or event.action == Action.SelectWave or
-      event.action == Action.SelectNetwork or event.action == Action.SelectPreset or
-      event.action == Action.SelectPlot) {
-      for (var i: i64 = 0; i < choice_count(event.action); i += 1) {
-        if (event.value.selection.equals(ui.Key(choice_name(event.action, i)))) {
-          if (event.action == Action.SelectPlot) {
-            state.plot_index = i;
-          }
-          if (event.action == Action.SelectLoad) {
-            state.load_index = i;
-            state.apply();
-          }
-          if (event.action == Action.SelectWave) {
-            state.wave_index = i;
-            state.apply();
-          }
-          if (event.action == Action.SelectNetwork) {
-            state.network_index = i;
-            state.apply();
-          }
-          if (event.action == Action.SelectPreset) {
-            state.preset(i);
-          }
-          return;
-        }
-      }
-    } else if (event.action == Action.Run) {
-      state.running = not state.running;
-      state.message = String(
-        state.running ? "Running — physical time is slowed for visualization." : "Paused."
-      );
-    } else if (event.action == Action.Reset) {
-      state.reset();
-    } else if (event.action == Action.SingleStep) {
-      state.running = false;
-      state.credit = 0.0;
-      state.advance(1);
-    } else if (event.action == Action.Rescale) {
-      state.rescale();
-    } else if (event.action == Action.Slower) {
-      state.speed *= 0.5;
-      if (state.speed < 0.0625) {
-        state.speed = 0.0625;
-      }
-    } else if (event.action == Action.Faster) {
-      state.speed *= 2.0;
-      if (state.speed > 8.0) {
-        state.speed = 8.0;
-      }
-    } else if (event.action == Action.Components) {
-      state.components = event.value.boolean;
+  /** Borrows the independent axis settings for the displayed quantity. */
+  public function axis(state: const ref app.State) const ref app.AxisRange {
+    if (state.plot_index == app.PlotChoice.Current) {
+      return state.current_axis;
     }
-    return;
+    return state.voltage_axis;
+  }
+
+  /** Builds the XML layout and mounts drawing surfaces unsupported by XML markup. */
+  public function view(state: const ref app.State) ui.View throws {
+    var result = ui.View(make_heap_allocator());
+    result.set_resources(tline_theme.resources());
+    result.theme_resource(String("studio"));
+    tline_view.Window(result, -1, state);
+    for (var element: ref ui.Element in result.elements) {
+      if (element.kind != ui.Kind.Column) {
+        continue;
+      }
+      var drawing: i64 = 0;
+      if (element.key.equals(ui.Key(String("waves")))) {
+        drawing = Drawing.Waves;
+      } else if (element.key.equals(ui.Key(String("input-circuit")))) {
+        drawing = Drawing.InputCircuit;
+      } else if (element.key.equals(ui.Key(String("output-circuit")))) {
+        drawing = Drawing.OutputCircuit;
+      }
+      if (drawing != 0) {
+        element.kind = ui.Kind.Drawing;
+        element.drawing_id = drawing;
+      }
+    }
+    return result;
   }
 }

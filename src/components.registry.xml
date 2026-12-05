@@ -1,0 +1,4 @@
+<!-- Explicit component sources used by sun_viewc. -->
+<ComponentRegistry>
+  <Source path="components.view.xml" />
+</ComponentRegistry>

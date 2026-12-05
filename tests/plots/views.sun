@@ -1,0 +1,103 @@
+using std;
+
+/** Checks XML bindings and drawing integration without requiring a desktop. */
+public module view_tests {
+
+  /** Locates an explicitly keyed control in the generated view. */
+  function index(view: const ref ui.View, key: static_ptr<u8>) i64 throws {
+    for (var i: i64 = 0; i < view.elements.size(); i += 1) {
+      if (view.elements[i].key.equals(ui.Key(String(key)))) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** Preserves conditional fields and descriptive selector keys across configurations. */
+  test_function configuration_bindings() {
+    var state = app.State();
+    for (var network: i64 = 0; network < app.NetworkChoice.Count; network += 1) {
+      state.network_index = network;
+      for (var load: i64 = 0; load < app.LoadChoice.Count; load += 1) {
+        state.load_index = load;
+        for (var wave: i64 = 0; wave < app.WaveChoice.Count; wave += 1) {
+          state.wave_index = wave;
+          var view = controls.view(state);
+          std.test.assert(view.construction_error.is_empty());
+          for (var field: i64 = 0; field < app.Field.S11; field += 1) {
+            var found = false;
+            for (var element: ref ui.Element in view.elements) {
+              if (element.kind == ui.Kind.TextInput and
+                element.action == controls.Action.EditField and element.payload == field) {
+                found = true;
+              }
+            }
+            std.test.assert(found == state.field_visible(field));
+          }
+          for (var element: ref ui.Element in view.elements) {
+            if (element.kind == ui.Kind.Select) {
+              std.test.assert_eq(element.choices.size(), controls.choice_count(element.action));
+              for (var option: i64 = 0; option < element.choices.size(); option += 1) {
+                std.test.assert(
+                  element.choices[option].key.equals(
+                    ui.Key(controls.choice_name(element.action, option))
+                  )
+                );
+              }
+            }
+          }
+          std.test.assert((index(view, "s21") >= 0) == (network == app.NetworkChoice.TwoPort));
+          std.test.assert(
+            (index(view, "sine-pulse-note") >= 0) == (wave == app.WaveChoice.SinePulse)
+          );
+        }
+      }
+    }
+    return;
+  }
+
+  /** Keeps native drawings, compact matrix dimensions, and plot limits in their intended locations. */
+  test_function drawing_and_axis_layout() {
+    var state = app.State();
+    state.preset(app.Preset.TwoPortAttenuator);
+    state.plot_index = app.PlotChoice.Current;
+    state.current_axis.edit(true, String("-"));
+    var view = controls.view(state);
+    std.test.assert(view.construction_error.is_empty());
+    var waves = index(view, "waves");
+    std.test.assert(view.elements[waves].kind == ui.Kind.Drawing);
+    std.test.assert_eq(view.elements[waves].drawing_id, controls.Drawing.Waves);
+    std.test.assert_eq(
+      view.elements[index(view, "input-circuit")].drawing_id,
+      controls.Drawing.InputCircuit
+    );
+    std.test.assert_eq(
+      view.elements[index(view, "output-circuit")].drawing_id,
+      controls.Drawing.OutputCircuit
+    );
+    var limits = index(view, "axis-controls");
+    std.test.assert(limits > waves);
+    std.test.assert_eq(
+      view.elements[view.elements[limits].parent].parent,
+      view.elements[waves].parent
+    );
+    std.test.assert(view.elements[index(view, "y-min")].text.equals_literal("-"));
+    std.test.assert(index(view, "axis-error") >= 0);
+    std.test.assert(
+      view.elements[index(view, "axis-heading")].text.equals_literal("Y limits (A)")
+    );
+    var matrix = index(view, "matrix");
+    std.test.assert_eq(view.elements[matrix].columns.size(), 2);
+    std.test.assert_eq(view.elements[matrix].columns[0].value, 88);
+    std.test.assert_eq(view.elements[matrix].columns[1].value, 88);
+    for (var element: ref ui.Element in view.elements) {
+      if (element.kind == ui.Kind.TextInput and element.payload >= app.Field.S11 and
+        element.action == controls.Action.EditField) {
+        std.test.assert_eq(element.parent, matrix);
+        std.test.assert_eq(element.width, 88);
+        std.test.assert_eq(element.style.normal.padding, 2);
+      }
+    }
+    return;
+  }
+}

@@ -367,25 +367,15 @@ public module app {
     public method sync_fields() void throws {
       this.fields.clear();
       this.fields.push(`${this.simulation.config.amplitude}`);
-
       this.fields.push(`${this.simulation.config.source_r}`);
-
       this.fields.push(`${this.simulation.config.z}`);
-
       this.fields.push(`${this.simulation.config.length}`);
-
       this.fields.push(`${this.simulation.config.velocity}`);
-
       this.fields.push(`${this.simulation.config.resistance}`);
-
       this.fields.push(`${this.simulation.config.capacitance}`);
-
       this.fields.push(`${this.simulation.config.inductance}`);
-
       this.fields.push(`${this.simulation.config.pulse}`);
-
       this.fields.push(`${this.simulation.config.frequency}`);
-
       this.fields.push(`${this.simulation.config.cells}`);
       this.fields.push(`${this.simulation.config.s11}`);
       this.fields.push(`${this.simulation.config.s21}`);
@@ -600,9 +590,7 @@ public module app {
       if (this.history.size() < 2048) {
         this.history.push(sample);
       } else {
-        try {
-          this.history.set(this.history_head, sample);
-        } catch {}
+        this.history.set(this.history_head, sample);
         this.history_head = (this.history_head + 1) % 2048;
       }
 

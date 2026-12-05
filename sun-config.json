@@ -7,15 +7,9 @@
       "path": "src/main.sun",
       "type": "binary",
       "export": true,
-      "compile_args": [
-        "--dynamic",
-        "-L${namo-robotics/sun_gobject}/lib/native",
-        "-lsun_gobject_native",
-        "-lm"
-      ],
-      "pkg_config": [
-        "gtk4",
-        "librsvg-2.0"
+      "build": [
+        "scripts/generate_view.sh",
+        "scripts/build_view.sh"
       ]
     },
     {
@@ -32,8 +26,9 @@
       "path": "tests/plots/main.sun",
       "type": "binary",
       "export": false,
-      "compile_args": [
-        "--dynamic"
+      "build": [
+        "scripts/generate_view.sh",
+        "scripts/build_view_tests.sh"
       ]
     }
   ],
@@ -47,7 +42,8 @@
           "entrypoints": [
             "sun_ui",
             "sun_plot",
-            "sun_ui_gtk"
+            "sun_ui_gtk",
+            "sun_viewc"
           ]
         }
       },

@@ -1,0 +1,24 @@
+<!-- Window composition; each section compiles to a small function. -->
+<Views module="tline_view">
+  <Include source="theme.view.xml" />
+  <Component name="Window">
+    <Param name="state" type="const ref app.State" />
+    <Column key="root" spacing="8" expandX="true" expandY="true" padding="12">
+      <Toolbar key="toolbar-part" state="{state}" />
+      <Row key="body" spacing="8" expandX="true" expandY="true">
+        <Settings key="settings-part" state="{state}" />
+        <Column key="content" spacing="8" expandX="true" expandY="true">
+          <If test="{state.network_index == app.NetworkChoice.TwoPort}">
+            <Label key="title" text="SUN TLINE / Lossless transmission lines" horizontal="Start" />
+            <Circuit key="circuit-part" state="{state}" />
+          </If>
+          <Column key="waves" styleResource="surface" expandX="true" expandY="true" minWidth="660" minHeight="{state.network_index == app.NetworkChoice.TwoPort ? 340 : 420}" />
+          <AxisControls key="axis-part" state="{state}" />
+        </Column>
+      </Row>
+      <Status key="status-part" state="{state}" />
+      <Label key="message" text="{state.message.clone(a)}" horizontal="Start" />
+      <Label key="model-note" text="Lossless lines: resistance absorbs energy; reactive circuits may oscillate. Active networks can amplify or grow without settling." horizontal="Start" />
+    </Column>
+  </Component>
+</Views>

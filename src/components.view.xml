@@ -1,0 +1,158 @@
+<!-- Window sections and reusable labeled fields; all state is borrowed during rendering. -->
+<Views module="tline_parts">
+  <Component name="Toolbar">
+    <Param name="state" type="const ref app.State" />
+    <Row key="toolbar" spacing="8" expandX="true" styleResource="panel">
+      <Button key="run" text="{String(state.running ? &quot;Pause&quot; : &quot;Run&quot;)}" action="{controls.Action.Run}" styleResource="primary" />
+      <Button key="reset" text="Reset" action="{controls.Action.Reset}" />
+      <Button key="single-step" text="Single step" action="{controls.Action.SingleStep}" />
+      <Button key="rescale" text="Rescale" action="{controls.Action.Rescale}" />
+      <Button key="slower" text="Slower" action="{controls.Action.Slower}" />
+      <Button key="faster" text="Faster" action="{controls.Action.Faster}" />
+      <Label key="speed" text="{`${state.speed} line transit/s`}" horizontal="Start" />
+      <Checkbox key="components" text="Traveling components" checked="{state.components}" changeAction="{controls.Action.Components}" />
+      <Select key="plot-quantity" changeAction="{controls.Action.SelectPlot}" selected="{state.plot_index}">
+        <Select.Options>
+          <Option key="{controls.choice_name(controls.Action.SelectPlot, app.PlotChoice.Voltage)}" text="{controls.choice_name(controls.Action.SelectPlot, app.PlotChoice.Voltage)}" />
+          <Option key="{controls.choice_name(controls.Action.SelectPlot, app.PlotChoice.Current)}" text="{controls.choice_name(controls.Action.SelectPlot, app.PlotChoice.Current)}" />
+        </Select.Options>
+      </Select>
+    </Row>
+  </Component>
+  <Component name="Settings">
+    <Param name="state" type="const ref app.State" />
+    <Scroll key="settings-scroll" width="300" expandY="true">
+      <Column key="settings" spacing="8" expandX="true" styleResource="panel">
+        <Label key="experiment-heading" text="EXPERIMENT" foregroundResource="accent" horizontal="Start" />
+        <Select key="preset" changeAction="{controls.Action.SelectPreset}" selected="{state.preset_index}">
+          <Select.Options>
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.RepeatedReflections)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.RepeatedReflections)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.MatchedLine)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.MatchedLine)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.OpenEnd)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.OpenEnd)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.ShortedEnd)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.ShortedEnd)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.CapacitiveCharging)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.CapacitiveCharging)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.InductiveResponse)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.InductiveResponse)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.RLCRinging)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.RLCRinging)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.SineStandingWave)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.SineStandingWave)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.TwoPortThrough)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.TwoPortThrough)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectPreset, app.Preset.TwoPortAttenuator)}" text="{controls.choice_name(controls.Action.SelectPreset, app.Preset.TwoPortAttenuator)}" />
+          </Select.Options>
+        </Select>
+        <Label key="network-heading" text="Network" horizontal="Start" />
+        <Select key="network-mode" changeAction="{controls.Action.SelectNetwork}" selected="{state.network_index}">
+          <Select.Options>
+            <Option key="{controls.choice_name(controls.Action.SelectNetwork, app.NetworkChoice.OnePort)}" text="{controls.choice_name(controls.Action.SelectNetwork, app.NetworkChoice.OnePort)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectNetwork, app.NetworkChoice.TwoPort)}" text="{controls.choice_name(controls.Action.SelectNetwork, app.NetworkChoice.TwoPort)}" />
+          </Select.Options>
+        </Select>
+        <Label key="load-heading" text="Load circuit" horizontal="Start" />
+        <Select key="load" changeAction="{controls.Action.SelectLoad}" selected="{state.load_index}">
+          <Select.Options>
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Open)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Open)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Short)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Short)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Resistor)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Resistor)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Capacitor)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Capacitor)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Inductor)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.Inductor)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RC)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RC)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RL)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RL)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RLC)}" text="{controls.choice_name(controls.Action.SelectLoad, app.LoadChoice.RLC)}" />
+          </Select.Options>
+        </Select>
+        <Label key="waveform-heading" text="Source waveform" horizontal="Start" />
+        <Select key="waveform" changeAction="{controls.Action.SelectWave}" selected="{state.wave_index}">
+          <Select.Options>
+            <Option key="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Step)}" text="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Step)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Pulse)}" text="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Pulse)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Sine)}" text="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.Sine)}" />
+            <Option key="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.SinePulse)}" text="{controls.choice_name(controls.Action.SelectWave, app.WaveChoice.SinePulse)}" />
+          </Select.Options>
+        </Select>
+        <If test="{state.wave_index == app.WaveChoice.SinePulse}">
+          <Label key="sine-pulse-note" text="One sine cycle, then zero." horizontal="Start" />
+        </If>
+        <Field key="amplitude" state="{state}" index="{app.Field.Amplitude}" />
+        <Field key="source-resistance" state="{state}" index="{app.Field.SourceResistance}" />
+        <Field key="impedance" state="{state}" index="{app.Field.Impedance}" />
+        <Field key="length" state="{state}" index="{app.Field.Length}" />
+        <Field key="velocity" state="{state}" index="{app.Field.Velocity}" />
+        <If test="{state.field_visible(app.Field.Resistance)}">
+          <Field key="load-resistance" state="{state}" index="{app.Field.Resistance}" />
+        </If>
+        <If test="{state.field_visible(app.Field.Capacitance)}">
+          <Field key="capacitance" state="{state}" index="{app.Field.Capacitance}" />
+        </If>
+        <If test="{state.field_visible(app.Field.Inductance)}">
+          <Field key="inductance" state="{state}" index="{app.Field.Inductance}" />
+        </If>
+        <If test="{state.field_visible(app.Field.PulseWidth)}">
+          <Field key="pulse-width" state="{state}" index="{app.Field.PulseWidth}" />
+        </If>
+        <If test="{state.field_visible(app.Field.Frequency)}">
+          <Field key="frequency" state="{state}" index="{app.Field.Frequency}" />
+        </If>
+        <Field key="cells" state="{state}" index="{app.Field.Cells}" />
+      </Column>
+    </Scroll>
+  </Component>
+  <Component name="Circuit">
+    <Param name="state" type="const ref app.State" />
+    <Row key="circuit" spacing="0" expandX="true">
+      <Column key="input-circuit" styleResource="surface" expandX="true" minWidth="140" height="160" vertical="Center" />
+      <Column key="network" spacing="4" vertical="Center" styleResource="network">
+        <Label key="ports" text="1    S-parameters    2" horizontal="Start" />
+        <Grid key="matrix" spacing="4">
+          <Grid.Columns>
+            <Track kind="Fixed" value="88" />
+            <Track kind="Fixed" value="88" />
+          </Grid.Columns>
+          <Grid.Rows>
+            <Track kind="Auto" />
+            <Track kind="Auto" />
+            <Track kind="Auto" />
+            <Track kind="Auto" />
+          </Grid.Rows>
+          <Label key="s11-label" text="S11" row="0" column="0" horizontal="Start" />
+          <TextInput key="s11" value="{state.fields[app.Field.S11].clone(a)}" tooltip="{`${controls.field_name(app.Field.S11, true)} — signed real coefficient, not dB`}" changeAction="{controls.Action.EditField}" payload="{app.Field.S11}" row="1" column="0" width="88" styleResource="coefficient" />
+          <Label key="s21-label" text="S21" row="2" column="0" horizontal="Start" />
+          <TextInput key="s21" value="{state.fields[app.Field.S21].clone(a)}" tooltip="{`${controls.field_name(app.Field.S21, true)} — signed real coefficient, not dB`}" changeAction="{controls.Action.EditField}" payload="{app.Field.S21}" row="3" column="0" width="88" styleResource="coefficient" />
+          <Label key="s12-label" text="S12" row="0" column="1" horizontal="Start" />
+          <TextInput key="s12" value="{state.fields[app.Field.S12].clone(a)}" tooltip="{`${controls.field_name(app.Field.S12, true)} — signed real coefficient, not dB`}" changeAction="{controls.Action.EditField}" payload="{app.Field.S12}" row="1" column="1" width="88" styleResource="coefficient" />
+          <Label key="s22-label" text="S22" row="2" column="1" horizontal="Start" />
+          <TextInput key="s22" value="{state.fields[app.Field.S22].clone(a)}" tooltip="{`${controls.field_name(app.Field.S22, true)} — signed real coefficient, not dB`}" changeAction="{controls.Action.EditField}" payload="{app.Field.S22}" row="3" column="1" width="88" styleResource="coefficient" />
+        </Grid>
+        <Label key="reference-impedance" text="{`Zref = ${state.fields[app.Field.Impedance]} ohm`}" horizontal="Start" />
+      </Column>
+      <Column key="output-circuit" styleResource="surface" expandX="true" minWidth="140" height="160" vertical="Center" />
+    </Row>
+  </Component>
+  <Component name="AxisControls">
+    <Param name="state" type="const ref app.State" />
+    <Column key="axis-controls" spacing="8" expandX="true">
+      <Row key="axis-inputs" spacing="8" expandX="true">
+        <Label key="axis-heading" text="{String(state.plot_index == app.PlotChoice.Current ? &quot;Y limits (A)&quot; : &quot;Y limits (V)&quot;)}" horizontal="Start" />
+        <Label key="y-min-label" text="Min" horizontal="Start" />
+        <TextInput key="y-min" value="{controls.axis(state).minimum_text.clone(a)}" changeAction="{controls.Action.EditAxisMinimum}" />
+        <Label key="y-max-label" text="Max" horizontal="Start" />
+        <TextInput key="y-max" value="{controls.axis(state).maximum_text.clone(a)}" changeAction="{controls.Action.EditAxisMaximum}" />
+      </Row>
+      <If test="{not controls.axis(state).error.is_empty()}">
+        <Label key="axis-error" text="{controls.axis(state).error.clone(a)}" horizontal="Start" />
+      </If>
+    </Column>
+  </Component>
+  <Component name="Status">
+    <Param name="state" type="const ref app.State" />
+    <Row key="status" spacing="8" expandX="true">
+      <Label key="active-waveform" width="300" text="{controls.active_waveform(state)}" styleResource="readout" horizontal="Start" />
+      <Label key="time" width="190" text="{controls.padded(`t = ${app.time_label(state.simulation.time())}`, 190)}" styleResource="readout" horizontal="Start" />
+      <Label key="transit" width="220" text="{controls.padded(`line transit = ${app.time_label(state.simulation.config.transit())}`, 220)}" styleResource="readout" horizontal="Start" />
+      <Label key="step" width="190" text="{controls.padded(`step = ${state.simulation.steps}`, 190)}" styleResource="readout" horizontal="Start" />
+    </Row>
+  </Component>
+  <Component name="Field">
+    <Param name="state" type="const ref app.State" />
+    <Param name="index" type="i64" />
+    <Label key="label" text="{controls.field_name(index, state.network_index == app.NetworkChoice.TwoPort)}" horizontal="Start" />
+    <TextInput key="input" value="{state.fields[index].clone(a)}" changeAction="{controls.Action.EditField}" payload="{index}" />
+  </Component>
+</Views>
