@@ -115,7 +115,9 @@ public module charts {
       plus.add(state.simulation.config.length, p);
       minus.add(state.simulation.config.length, m);
     }
-    var tolerance = (current ? state.current_scale : state.voltage_scale) * 0.001;
+    var minimum = current ? state.current_axis.minimum : state.voltage_axis.minimum;
+    var maximum = current ? state.current_axis.maximum : state.voltage_axis.maximum;
+    var tolerance = (maximum - minimum) * 0.0005;
     simplify(total, tolerance);
     simplify(plus, tolerance);
     simplify(minus, tolerance);
@@ -124,9 +126,8 @@ public module charts {
       f.add(plus);
       f.add(minus);
     }
-    var scale = current ? state.current_scale : state.voltage_scale;
     f.x_limits = Option.Some(plot.Limits(0.0, state.simulation.config.length));
-    f.y_limits = Option.Some(plot.Limits(-scale, scale));
+    f.y_limits = Option.Some(plot.Limits(minimum, maximum));
     return f.draw(two_port ? 540.0 : 1090.0, 420.0);
   }
 

@@ -248,6 +248,86 @@ public module app {
     return String("Sine standing wave");
   }
 
+  /** Checks the plotting backend's span and tick-offset limits before accepting editable bounds. */
+  function valid_axis_range(low: f64, high: f64) bool {
+    var span = high - low;
+    return tline.finite(low) and tline.finite(high) and tline.positive(span) and span >= 1e-280 and
+      tline.absolute(low / span) <= 9e14;
+  }
+
+  /** Owns applied axis bounds and independent draft text so invalid edits never change a plot. */
+  public class AxisRange {
+    public var minimum: f64;
+    public var maximum: f64;
+    public var minimum_text: String;
+    public var maximum_text: String;
+    public var error: String;
+
+    /** Creates finite, ordered plot bounds and their editable text. */
+    init(minimum: f64, maximum: f64) throws {
+      if (not valid_axis_range(minimum, maximum)) {
+        throw Error(1, "Unsupported axis range");
+      }
+      this.minimum = minimum;
+      this.maximum = maximum;
+      this.minimum_text = `${minimum}`;
+      this.maximum_text = `${maximum}`;
+      this.error = String("");
+    }
+
+    /** Replaces both bounds and discards draft errors after an explicit rescale. */
+    public method set(minimum: f64, maximum: f64) void throws {
+      if (not valid_axis_range(minimum, maximum)) {
+        throw Error(1, "Unsupported axis range");
+      }
+      this.minimum = minimum;
+      this.maximum = maximum;
+      this.minimum_text = `${minimum}`;
+      this.maximum_text = `${maximum}`;
+      this.error = String("");
+      return;
+    }
+
+    /** Applies a complete valid pair while retaining incomplete or reversed drafts for correction. */
+    public method edit(lower: bool, text: String) void throws {
+      if (lower) {
+        this.minimum_text = text;
+      } else {
+        this.maximum_text = text;
+      }
+      var low: f64 = 0.0;
+      var high: f64 = 0.0;
+      match this.minimum_text.parse_f64() {
+        Option.Some(value) => {
+          low = value;
+        },
+        Option.None => {
+          this.error = String("Y limits must contain finite numbers.");
+          return;
+        }
+      };
+      match this.maximum_text.parse_f64() {
+        Option.Some(value) => {
+          high = value;
+        },
+        Option.None => {
+          this.error = String("Y limits must contain finite numbers.");
+          return;
+        }
+      };
+      if (not valid_axis_range(low, high)) {
+        this.error = String(
+          "Use min < max and a supported range."
+        );
+        return;
+      }
+      this.minimum = low;
+      this.maximum = high;
+      this.error = String("");
+      return;
+    }
+  }
+
   /** Keeps simulation state, draft text, and bounded history explicitly owned. */
   public class State {
     public var simulation: tline.Simulation;
@@ -263,8 +343,8 @@ public module app {
     public var plot_index: i64 = PlotChoice.Voltage;
     public var speed: f64 = 1.0;
     public var credit: f64 = 0.0;
-    public var voltage_scale: f64 = 2.0;
-    public var current_scale: f64 = 0.024;
+    public var voltage_axis: AxisRange;
+    public var current_axis: AxisRange;
     public var message: String;
     public var history: Vec<tline.Sample>;
     public var history_head: i64 = 0;
@@ -272,6 +352,8 @@ public module app {
     /** Creates a validated demonstration with preallocated history capacity. */
     init() throws {
       this.message = String("Paused — choose a preset or press Run.");
+      this.voltage_axis = AxisRange(-2.0, 2.0);
+      this.current_axis = AxisRange(-0.024, 0.024);
 
       var a = make_heap_allocator();
       this.simulation = tline.Simulation(tline.Config());
@@ -423,7 +505,6 @@ public module app {
       this.history.clear();
       this.history_head = 0;
       this.record();
-      this.rescale();
       this.message = String("Paused — circuit reset.");
       return;
     }
@@ -622,8 +703,8 @@ public module app {
       return;
     }
 
-    /** Chooses stable symmetric plot limits until the next explicit rescale or circuit reset. */
-    public method rescale() void {
+    /** Explicitly fits both axis ranges; ordinary circuit edits preserve their applied bounds. */
+    public method rescale() void throws {
       var v = tline.absolute(this.simulation.config.amplitude);
       if (v < 1e-12) {
         v = 1.0;
@@ -662,11 +743,20 @@ public module app {
           current = tline.absolute(this.history[h].load_i);
         }
       }
-      this.voltage_scale = v * 1.2;
-      if (this.voltage_scale < minimum_voltage_scale) {
-        this.voltage_scale = minimum_voltage_scale;
+      var voltage_scale = v * 1.2;
+      if (voltage_scale < minimum_voltage_scale) {
+        voltage_scale = minimum_voltage_scale;
       }
-      this.current_scale = current * 1.2;
+      if (not valid_axis_range(-voltage_scale, voltage_scale) or
+        not valid_axis_range(-current * 1.2, current * 1.2)) {
+        this.message = String(
+          "Cannot fit these values within the supported axis range; limits unchanged."
+        );
+        return;
+      }
+      this.voltage_axis.set(-voltage_scale, voltage_scale);
+      this.current_axis.set(-current * 1.2, current * 1.2);
+      return;
     }
   }
 }

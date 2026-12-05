@@ -188,7 +188,7 @@ module desktop {
     return;
   }
 
-  /** Resolves a sidebar or circuit editor by its stable symbolic parent path. */
+  /** Resolves a settings, circuit, or plot editor by its stable symbolic parent path. */
   function control_identity(tree: const ref ui.Tree, key: String) u64 throws {
     var a = make_heap_allocator();
     var path = Vec<ui.Key>(a, 7);
@@ -200,6 +200,10 @@ module desktop {
       path.push(ui.Key(String("circuit")));
       path.push(ui.Key(String("network")));
       path.push(ui.Key(String("matrix")));
+    } else if (key.equals_literal("y-min") or key.equals_literal("y-max")) {
+      path.push(ui.Key(String("content")));
+      path.push(ui.Key(String("axis-controls")));
+      path.push(ui.Key(String("axis-inputs")));
     } else {
       path.push(ui.Key(String("settings-scroll")));
       path.push(ui.Key(String("settings")));
@@ -304,6 +308,57 @@ module desktop {
     return;
   }
 
+  /** Exercises manual axis edits without resetting time and keeps voltage/current bounds separate. */
+  function axis_controls_test(
+    renderer: ref ui_gtk.Renderer,
+    session: ref ui.Session<app.State>
+  ) void throws {
+    session.state.advance(32);
+    session.state.running = true;
+    sidebar_edit(renderer, session, String("y-min"), String("-0.5"), 0);
+    sidebar_edit(renderer, session, String("y-max"), String("3.5"), 0);
+    if (session.state.simulation.steps != 32 or not session.state.running or
+      session.state.voltage_axis.minimum != -0.5 or session.state.voltage_axis.maximum != 3.5) {
+      throw Error(1, "Manual axis editing changed playback or failed to apply");
+    }
+    sidebar_edit(renderer, session, app.field_key(app.Field.Amplitude), String("2"), 0);
+    if (session.state.voltage_axis.maximum != 3.5) {
+      throw Error(1, "Amplitude edit changed axis limits");
+    }
+    var empty = String("");
+    renderer.edit(
+      action(session.tree, String("plot-quantity")),
+      empty,
+      _convert<i32>(app.PlotChoice.Current)
+    );
+    renderer.poll(session.tree, session.queue, false);
+    session.dispatch(renderer);
+    sidebar_edit(renderer, session, String("y-max"), String("0.2"), 0);
+    if (session.state.current_axis.maximum != 0.2 or session.state.voltage_axis.maximum != 3.5) {
+      throw Error(1, "Voltage and current bounds were not independent");
+    }
+    renderer.edit(
+      action(session.tree, String("plot-quantity")),
+      empty,
+      _convert<i32>(app.PlotChoice.Voltage)
+    );
+    renderer.poll(session.tree, session.queue, false);
+    session.dispatch(renderer);
+    renderer.click(action(session.tree, String("reset")));
+    renderer.poll(session.tree, session.queue, false);
+    session.dispatch(renderer);
+    if (session.state.voltage_axis.maximum != 3.5) {
+      throw Error(1, "Reset changed manual limits");
+    }
+    renderer.click(action(session.tree, String("rescale")));
+    renderer.poll(session.tree, session.queue, false);
+    session.dispatch(renderer);
+    if (session.state.voltage_axis.maximum != 4.0) {
+      throw Error(1, "Rescale failed to fit the circuit");
+    }
+    return;
+  }
+
   /** Runs interactive playback or a bounded native smoke test. */
   public function run(automated: bool) void throws {
     var frame_interval = 1.0 / 240.0;
@@ -329,6 +384,7 @@ module desktop {
       std.io.write_string(pulse_path, pulse_drawing);
       try {
         network_controls_test(renderer, session);
+        axis_controls_test(renderer, session);
       } catch (error: std.Error) {
         std.io.println(error.message());
         throw;

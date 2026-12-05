@@ -117,4 +117,25 @@ public module charts {
     std.test.assert(original.contains("SUN TLINE"));
     return;
   }
+
+  /** Uses asymmetric manual bounds for both line panels and keeps them after amplitude edits. */
+  test_function manual_axis_bounds() {
+    var state = app.State();
+    state.preset(app.Preset.TwoPortThrough);
+    state.voltage_axis.edit(true, String("-1"));
+    state.voltage_axis.edit(false, String("4"));
+    var before = live_document(state);
+    std.test.assert(before.contains(">4</text>"));
+    state.fields.set(app.Field.Amplitude, String("3"));
+    state.apply();
+    var after = live_document(state);
+    std.test.assert(after.contains(">4</text>"));
+    state.current_axis.edit(true, String("-0.1"));
+    state.current_axis.edit(false, String("0.3"));
+    state.plot_index = app.PlotChoice.Current;
+    var current = live_document(state);
+    std.test.assert(current.contains("Current (A)"));
+    std.test.assert(current.contains(">0.3</text>"));
+    return;
+  }
 }

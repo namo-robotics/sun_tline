@@ -17,6 +17,8 @@ public module controls.Action {
   public const SelectPreset: i64 = 22;
   public const SelectNetwork: i64 = 23;
   public const SelectPlot: i64 = 24;
+  public const EditAxisMinimum: i64 = 25;
+  public const EditAxisMaximum: i64 = 26;
 }
 
 /** Names the registered surfaces shared by the UI and GTK host. */
@@ -280,6 +282,42 @@ public module controls {
     return;
   }
 
+  /** Displays editable bounds for the selected quantity without mixing them with circuit settings. */
+  function axis_fields(
+    view: ref ui.View,
+    parent: i64,
+    axis: const ref app.AxisRange,
+    current: bool
+  ) void throws {
+    var a = make_heap_allocator();
+    var row = box(view, parent, String("axis-inputs"), ui.Kind.Row);
+    label(view, row, String("axis-heading"), String(current ? "Y limits (A)" : "Y limits (V)"));
+    label(
+      view,
+      row,
+      String("y-min-label"),
+      String("Min")
+    );
+    var lower = ui.Element(ui.Key(String("y-min")), ui.Kind.TextInput);
+    lower.text = axis.minimum_text.clone(a);
+    lower.action = Action.EditAxisMinimum;
+    view.append(row, lower);
+    label(
+      view,
+      row,
+      String("y-max-label"),
+      String("Max")
+    );
+    var upper = ui.Element(ui.Key(String("y-max")), ui.Kind.TextInput);
+    upper.text = axis.maximum_text.clone(a);
+    upper.action = Action.EditAxisMaximum;
+    view.append(row, upper);
+    if (not axis.error.is_empty()) {
+      label(view, parent, String("axis-error"), axis.error.clone(a));
+    }
+    return;
+  }
+
   /** Places native coefficient editors inside the circuit's two-port block. */
   function network_block(view: ref ui.View, parent: i64, state: const ref app.State) void throws {
     var a = make_heap_allocator();
@@ -389,6 +427,12 @@ public module controls {
     drawing.min_width = 660;
     drawing.min_height = state.network_index == app.NetworkChoice.TwoPort ? 340 : 420;
     v.append(content, drawing);
+    var limits = box(v, content, String("axis-controls"), ui.Kind.Column);
+    if (state.plot_index == app.PlotChoice.Current) {
+      axis_fields(v, limits, state.current_axis, true);
+    } else {
+      axis_fields(v, limits, state.voltage_axis, false);
+    }
     var active_wave = String("Step");
     if (state.simulation.config.wave == tline.Wave.Pulse) {
       active_wave = `Pulse (${app.time_label(state.simulation.config.pulse)})`;
@@ -443,7 +487,14 @@ public module controls {
   ) void throws {
     var a = make_heap_allocator();
     state.revision += 1;
-    if (event.action == Action.EditField) {
+    if (event.action == Action.EditAxisMinimum or event.action == Action.EditAxisMaximum) {
+      var lower = event.action == Action.EditAxisMinimum;
+      if (state.plot_index == app.PlotChoice.Current) {
+        state.current_axis.edit(lower, event.value.text.clone(a));
+      } else {
+        state.voltage_axis.edit(lower, event.value.text.clone(a));
+      }
+    } else if (event.action == Action.EditField) {
       if (event.payload < 0 or event.payload >= app.Field.Count) {
         return;
       }

@@ -79,22 +79,59 @@ module state_tests {
     return;
   }
 
-  /** Reserves both polarities of twice the source amplitude so reflected voltage remains visible. */
-  test_function reflection_voltage_limits() {
+  /** Circuit edits preserve independent manual axis bounds until explicit rescaling. */
+  test_function persistent_axis_limits() {
     var s = app.State();
-    std.test.assert_eq(s.voltage_scale, 2.0);
-    try {
-      s.fields.set(app.Field.Amplitude, String("3"));
-    } catch {}
+    s.voltage_axis.edit(true, String("-1"));
+    s.voltage_axis.edit(false, String("5"));
+    s.current_axis.edit(true, String("-0.01"));
+    s.current_axis.edit(false, String("0.04"));
+    s.advance(20);
+    s.running = true;
+    s.voltage_axis.edit(false, String("6"));
+    std.test.assert_eq(s.simulation.steps, 20);
+    std.test.assert(s.running);
+    s.fields.set(app.Field.Amplitude, String("3"));
     s.apply();
-    std.test.assert_eq(s.voltage_scale, 6.0);
+    std.test.assert_eq(s.voltage_axis.minimum, -1.0);
+    std.test.assert_eq(s.voltage_axis.maximum, 6.0);
+    std.test.assert_eq(s.current_axis.maximum, 0.04);
+    s.reset();
+    s.preset(app.Preset.TwoPortThrough);
+    std.test.assert_eq(s.voltage_axis.minimum, -1.0);
+    std.test.assert_eq(s.voltage_axis.maximum, 6.0);
     s.rescale();
-    std.test.assert_eq(s.voltage_scale, 6.0);
-    try {
-      s.fields.set(app.Field.Amplitude, String("-2"));
-    } catch {}
-    s.apply();
-    std.test.assert_eq(s.voltage_scale, 4.0);
+    std.test.assert_eq(s.voltage_axis.minimum, -2.0);
+    std.test.assert_eq(s.voltage_axis.maximum, 2.0);
+    std.test.assert_eq(s.current_axis.maximum, 0.024);
+    return;
+  }
+
+  /** Invalid and incomplete axis drafts leave applied bounds intact and can be corrected atomically. */
+  test_function axis_validation() {
+    var s = app.State();
+    s.voltage_axis.edit(true, String("-"));
+    std.test.assert_eq(s.voltage_axis.minimum, -2.0);
+    std.test.assert(not s.voltage_axis.error.is_empty());
+    s.voltage_axis.edit(true, String("3"));
+    std.test.assert_eq(s.voltage_axis.minimum, -2.0);
+    s.voltage_axis.edit(false, String("4"));
+    std.test.assert_eq(s.voltage_axis.minimum, 3.0);
+    std.test.assert_eq(s.voltage_axis.maximum, 4.0);
+    s.voltage_axis.edit(false, String("3"));
+    std.test.assert_eq(s.voltage_axis.maximum, 4.0);
+    s.voltage_axis.edit(false, String("1e309"));
+    std.test.assert_eq(s.voltage_axis.maximum, 4.0);
+    s.voltage_axis.edit(false, String("4e0"));
+    std.test.assert(s.voltage_axis.error.is_empty());
+    s.voltage_axis.edit(true, String("-1e308"));
+    s.voltage_axis.edit(false, String("1e308"));
+    std.test.assert(not s.voltage_axis.error.is_empty());
+    s.voltage_axis.edit(true, String("0"));
+    s.voltage_axis.edit(false, String("1e-290"));
+    std.test.assert(not s.voltage_axis.error.is_empty());
+    s.rescale();
+    std.test.assert(s.voltage_axis.error.is_empty());
     return;
   }
 
@@ -209,7 +246,7 @@ module state_tests {
     s.advance(1024);
     std.test.assert_eq(s.simulation.sample().load_v, -1.0);
     s.rescale();
-    std.test.assert(s.voltage_scale >= 1.2);
+    std.test.assert(s.voltage_axis.maximum >= 1.2);
     s.network_index = app.NetworkChoice.OnePort;
     s.fields.set(app.Field.Amplitude, String("bad"));
     s.apply();

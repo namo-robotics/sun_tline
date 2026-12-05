@@ -45,9 +45,14 @@ A new wave document is prepared only after GTK has painted the previous one.
 
 **Traveling components** separates the forward/backward waves. Positive current
 points toward the load, so a backward voltage wave has negative current.
-Voltage limits cover at least −2× to +2× the source amplitude so reflections stay
-visible. Plot limits stay fixed until **Rescale** or a circuit reset; rescale if a trace
-moves outside the visible range. A new circuit begins unenergized, with its source
+Set **Min** and **Max** in the **Y limits** row directly beneath the plots. Voltage
+and current keep separate ranges, shared by both line panels. Limits persist across
+amplitude edits, other circuit changes, Reset, presets, and plot selection. Editing
+limits preserves simulation time and playback. Incomplete, nonfinite, or reversed
+bounds leave the last valid range intact and show an error beside the inputs.
+**Rescale** explicitly fits both quantities again and replaces any manual bounds;
+its voltage range covers at least −2× to +2× the source amplitude.
+A new circuit begins unenergized, with its source
 boundary launched at time zero.
 
 Resistance absorbs energy. Ideal reactive circuits can oscillate indefinitely;
