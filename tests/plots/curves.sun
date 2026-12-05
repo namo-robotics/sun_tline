@@ -49,4 +49,72 @@ public module charts {
   test_function sharp_front_accuracy() {
     return verify(true);
   }
+
+  /** Produces separate line panels with signed current and exact network endpoints. */
+  test_function two_port_panels() {
+    var state = app.State();
+    state.preset(app.Preset.TwoPortAttenuator);
+    state.components = true;
+    state.advance(768);
+    state.credit = 0.5;
+    std.test.assert_eq(state.display_plus(512), 0.5);
+    std.test.assert_eq(state.display_output_plus(0), 0.25);
+    std.test.assert_eq(state.display_output_plus(512), 0.0);
+    var input = spatial(state, false, false);
+    var output = spatial(state, false, true);
+    var current = spatial(state, true, true);
+    var input_svg = input.svg();
+    var output_svg = output.svg();
+    var current_svg = current.svg();
+    std.test.assert(input_svg.contains("Input line — Voltage"));
+    std.test.assert(output_svg.contains("Output line — Voltage"));
+    std.test.assert(current_svg.contains("Output line — Current"));
+    std.test.assert(output_svg.contains("Toward load"));
+    std.test.assert(output_svg.contains("Toward source"));
+    std.test.assert_eq(input.width, output.width);
+    std.test.assert_eq(input.width, 540.0);
+    var full = document(state);
+    std.test.assert(full.contains("1   [ S ]   2"));
+    std.test.assert(full.contains("Input line — Voltage"));
+    std.test.assert(not full.contains("Current"));
+    state.plot_index = app.PlotChoice.Current;
+    var currents = document(state);
+    std.test.assert(currents.contains("Input line — Current"));
+    std.test.assert(currents.contains("Output line — Current"));
+    std.test.assert(not currents.contains("Voltage"));
+    var live_currents = live_document(state);
+    std.test.assert(live_currents.contains("Output line — Current"));
+    std.test.assert(not live_currents.contains("Voltage"));
+    state.components = false;
+    var totals = document(state);
+    std.test.assert(not totals.contains("Toward source"));
+    state.preset(app.Preset.RepeatedReflections);
+    var single_current = document(state);
+    std.test.assert(single_current.contains("Current along the line"));
+    std.test.assert(not single_current.contains("Voltage"));
+    state.plot_index = app.PlotChoice.Voltage;
+    var single = document(state);
+    std.test.assert(single.contains("Voltage along the line"));
+    std.test.assert(not single.contains("Output line — Voltage"));
+    return;
+  }
+
+  /** Keeps the live circuit editor separate from plots while retaining a complete exported diagram. */
+  test_function editable_circuit_documents() {
+    var state = app.State();
+    state.preset(app.Preset.TwoPortThrough);
+    var live = live_document(state);
+    std.test.assert(live.contains("Input line — Voltage"));
+    std.test.assert(not live.contains("1   [ S ]   2"));
+    var left = circuit_document(state, false);
+    var right = circuit_document(state, true);
+    std.test.assert(left.contains("Vs"));
+    std.test.assert(left.contains("Input line"));
+    std.test.assert(right.contains("Output line"));
+    std.test.assert(right.contains("Resistor"));
+    state.preset(app.Preset.RepeatedReflections);
+    var original = live_document(state);
+    std.test.assert(original.contains("SUN TLINE"));
+    return;
+  }
 }

@@ -33,7 +33,8 @@ when the width exceeds the transit time, the leading edge reaches the load
 before the source switches off, initially resembling a step.
 
 The dark studio interface uses red voltage waves and green current waves.
-Voltage and current wave plots each occupy a full row. Playback targets 240 frames
+Choose **Voltage** or **Current** in the toolbar to display one quantity at a time.
+Changing the displayed quantity preserves playback and simulation time. Playback targets 240 frames
 per second with display-only subcell interpolation, while the numerical solver
 retains its fixed step. Time and step readouts use stable, fixed-width fields
 and refresh at 10 Hz during playback; pausing or single-stepping updates them
@@ -53,6 +54,53 @@ Resistance absorbs energy. Ideal reactive circuits can oscillate indefinitely;
 a resonantly driven ideal circuit can grow without settling. Sine excitation has
 a periodic steady response, not a constant DC voltage. The application does not
 add artificial damping or automatically declare convergence.
+
+## Two-port networks
+
+**Network → 1-port** keeps the original source, line, and load experiment.
+**Network → 2-port** inserts a network between two identical lines:
+source → input line → port 1 [S] port 2 → output line → load.
+Both lines share impedance, length, propagation speed, and cell count. Length and
+cells are per line, so the complete path has twice the displayed line transit time.
+Playback speed continues to count individual line transits per wall-clock second.
+
+Edit the four text fields directly in the circuit’s two-port block. They are arranged
+as the matrix [S11, S12; S21, S22]. Valid edits immediately reset and pause the
+simulation; incomplete values remain visible without changing the active circuit.
+The fields support keyboard focus and the same scientific notation as sidebar settings.
+
+Enter S11 (input reflection), S21 (forward transmission), S12 (reverse transmission),
+and S22 (output reflection) as signed real linear coefficients, not decibels.
+Both reference impedances equal the common line impedance. The coefficients are
+constant at all frequencies; there is no internal delay or stored network energy.
+Complex phase, frequency-dependent data, and Touchstone import are not supported.
+All existing source waveforms and load types work in both modes.
+
+At each numerical step, incoming voltage waves a1 from the input line and a2 from
+the output line produce outgoing waves simultaneously:
+
+```text
+b1 = S11*a1 + S12*a2    (toward the source)
+b2 = S21*a1 + S22*a2    (toward the load)
+```
+
+**Two-port through** uses S11 = S22 = 0 and S21 = S12 = 1 with matched source and
+load. **Two-port attenuator** changes both transmission coefficients to 0.5,
+halving traveling voltage and reducing traveling power to a quarter.
+The original presets select one-port mode. Switching modes preserves the last
+valid coefficients; Reset discards invalid draft edits and restores the active mode.
+
+Two-port plots show input and output lines in separate columns for the selected
+quantity, with shared vertical scales. Distance starts at zero on each line. Positive
+current always points toward the load, including the output line; current entering
+port 2 therefore has the opposite sign. Traveling components and display interpolation
+respect each line's endpoints, including the discontinuity across the network.
+
+Finite gain values and nonreciprocal coefficients are allowed. Active networks can
+supply energy and feedback can grow without settling. Numerical range checks stop
+before committing an unsafe step, retain the last valid waveform, and show a message;
+reduce excitation or gain and reset to continue. Energy includes both lines and the
+reactive load, and need not be conserved by an active or dissipative network.
 
 ## Build and test
 
@@ -100,6 +148,18 @@ The application requires the drawing APIs from the selected `sun_ui` revision.
 Legacy `SUN_UI_BUILD`, `SUN_GOBJECT_BUILD`, `SUN_UI_RELEASE`, and
 `SUN_GOBJECT_RELEASE` overrides are no longer used.
 
+## UI identities and events
+
+Controls use descriptive keys scoped to their parent, such as `toolbar/run` and
+`network/matrix/s21`. `sun_ui` assigns the native integer identities and reuses them
+across updates. Keep keys stable when labels, values, or surrounding controls change.
+
+`controls.Action` names semantic actions independently of those keys. Numeric edits
+share `Action.EditField` and carry an `app.Field` identifier in their event payload.
+`app.Field`, the choice modules, and `app.Preset` centralize ordered storage and
+selector indices; `controls.Drawing` names the registered drawing surfaces. Do not
+encode field indices in action ranges or derive widget identity from insertion order.
+
 ## Packages
 
 After a successful build and tests:
@@ -126,9 +186,9 @@ relocation, and native GTK behavior with a clean environment before publication.
 
 ## Numerical model
 
-The engine uses two fixed-size circular wave buffers with one cell transit per
+The engine uses two fixed-size circular wave buffers per line with one cell transit per
 step: `dt = length / (velocity * cells)`. Voltage is `V+ + V-`; current is
-`(V+ - V-) / Z0`. Both terminal arrivals are evaluated before updating either
+`(V+ - V-) / Z0`. All source, network, and load arrivals are evaluated before updating any
 buffer. Source resistance reflects returning waves with `(Rs-Z0)/(Rs+Z0)`.
 
 The load is driven by the arriving wave's equivalent voltage `2 V+` through `Z0`.
@@ -146,6 +206,8 @@ physical time and catch up in batches without skipping numerical steps; sustaine
 overload can still make playback fall behind wall time. Long-running or overflowing experiments stop with a
 message instead of displaying invalid values.
 
+Tests also cover two-port arrival timing, simultaneous scattering, gain, all load
+types against an equivalent uninterrupted line, energy, mode switching, and overflow.
 Tests cover analytical resistive and reactive responses, RLC convergence, complex
 sine impedance, undamped pulse energy, dissipative decay, input validation, bounded
 history, and playback independence. Native tests exercise actual controls, every

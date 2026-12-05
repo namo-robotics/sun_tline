@@ -33,5 +33,7 @@ See the [development guide](docs/development.md) for platform dependencies, test
 
 - Step, rectangular pulse, single-cycle sine pulse, and continuous sine sources.
 - Open, short, resistor, capacitor, inductor, RC, RL, and RLC loads.
+- Selectable one-port loads or a two-port network between identical lines, with
+  configurable signed real S11, S21, S12, and S22 (including gain).
 - Voltage/current plots with optional forward and reflected waves.
 - Presets, live settings, pause, single-step, and playback speed controls.

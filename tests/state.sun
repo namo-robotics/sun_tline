@@ -72,7 +72,7 @@ module state_tests {
     std.test.assert_eq(s.display_plus(1), initial);
     s.reset();
     std.test.assert_eq(s.credit, 0.0);
-    s.preset(3);
+    s.preset(app.Preset.ShortedEnd);
     s.advance(511);
     s.credit = 0.5;
     std.test.assert_eq(s.display_plus(512) + s.display_minus(512), 0.0);
@@ -84,14 +84,14 @@ module state_tests {
     var s = app.State();
     std.test.assert_eq(s.voltage_scale, 2.0);
     try {
-      s.fields.set(0, String("3"));
+      s.fields.set(app.Field.Amplitude, String("3"));
     } catch {}
     s.apply();
     std.test.assert_eq(s.voltage_scale, 6.0);
     s.rescale();
     std.test.assert_eq(s.voltage_scale, 6.0);
     try {
-      s.fields.set(0, String("-2"));
+      s.fields.set(app.Field.Amplitude, String("-2"));
     } catch {}
     s.apply();
     std.test.assert_eq(s.voltage_scale, 4.0);
@@ -101,17 +101,17 @@ module state_tests {
   /** Sine-pulse settings expose duration, retain their mode on reset, and ignore continuous-sine frequency. */
   test_function sine_pulse_settings() {
     var s = app.State();
-    s.wave_index = 3;
-    std.test.assert(s.field_visible(8));
-    std.test.assert(not s.field_visible(9));
+    s.wave_index = app.WaveChoice.SinePulse;
+    std.test.assert(s.field_visible(app.Field.PulseWidth));
+    std.test.assert(not s.field_visible(app.Field.Frequency));
     try {
-      s.fields.set(9, String("unused"));
+      s.fields.set(app.Field.Frequency, String("unused"));
     } catch {}
     s.apply();
     std.test.assert(s.simulation.config.wave == tline.Wave.SinePulse);
     s.advance(256);
     s.reset();
-    std.test.assert_eq(s.wave_index, 3);
+    std.test.assert_eq(s.wave_index, app.WaveChoice.SinePulse);
     std.test.assert_eq(s.simulation.steps, 0);
     std.test.assert(s.simulation.config.wave == tline.Wave.SinePulse);
     return;
@@ -133,13 +133,13 @@ module state_tests {
     var s = app.State();
     s.advance(50);
     try {
-      s.fields.set(2, String("invalid"));
+      s.fields.set(app.Field.Impedance, String("invalid"));
     } catch {}
     s.apply();
     std.test.assert_eq(s.simulation.steps, 50);
     std.test.assert_eq(s.simulation.config.z, 50.0);
     try {
-      s.fields.set(2, String("75"));
+      s.fields.set(app.Field.Impedance, String("75"));
     } catch {}
     s.apply();
     std.test.assert_eq(s.simulation.steps, 0);
@@ -151,11 +151,11 @@ module state_tests {
   test_function inactive_fields() {
     var s = app.State();
     try {
-      s.fields.set(6, String("invalid capacitor"));
+      s.fields.set(app.Field.Capacitance, String("invalid capacitor"));
     } catch {}
     s.apply();
     std.test.assert_eq(s.simulation.config.z, 50.0);
-    s.load_index = 3;
+    s.load_index = app.LoadChoice.Capacitor;
     s.advance(10);
     s.apply();
     std.test.assert_eq(s.simulation.steps, 10);
@@ -174,10 +174,94 @@ module state_tests {
     s.components = true;
     s.rescale();
     std.test.assert_eq(s.simulation.steps, steps);
-    for (var i: i64 = 0; i < 8; i += 1) {
+    for (var i: i64 = 0; i < app.Preset.Count; i += 1) {
       s.preset(i);
       std.test.assert_eq(s.simulation.steps, 0);
     }
+    return;
+  }
+
+  /** Keeps active mode and valid coefficients intact across invalid drafts, switches, and resets. */
+  test_function network_settings() {
+    var s = app.State();
+    std.test.assert(not s.field_visible(app.Field.S11));
+    s.preset(app.Preset.TwoPortAttenuator);
+    std.test.assert_eq(s.network_index, app.NetworkChoice.TwoPort);
+    std.test.assert(s.field_visible(app.Field.S22));
+    std.test.assert_eq(s.simulation.config.s21, 0.5);
+    s.advance(20);
+    s.fields.set(app.Field.S21, String("-"));
+    s.apply();
+    std.test.assert_eq(s.simulation.steps, 20);
+    std.test.assert_eq(s.simulation.config.s21, 0.5);
+    s.network_index = app.NetworkChoice.OnePort;
+    s.apply();
+    std.test.assert(s.simulation.config.network == tline.Network.OnePort);
+    std.test.assert_eq(s.simulation.config.s21, 0.5);
+    s.reset();
+    s.network_index = app.NetworkChoice.TwoPort;
+    s.apply();
+    std.test.assert(s.simulation.config.network == tline.Network.TwoPort);
+    std.test.assert_eq(s.simulation.config.s21, 0.5);
+    s.fields.set(app.Field.S21, String("-2"));
+    s.apply();
+    std.test.assert_eq(s.simulation.config.s21, -2.0);
+    s.advance(1024);
+    std.test.assert_eq(s.simulation.sample().load_v, -1.0);
+    s.rescale();
+    std.test.assert(s.voltage_scale >= 1.2);
+    s.network_index = app.NetworkChoice.OnePort;
+    s.fields.set(app.Field.Amplitude, String("bad"));
+    s.apply();
+    s.reset();
+    std.test.assert_eq(s.network_index, app.NetworkChoice.TwoPort);
+    std.test.assert_eq(s.simulation.steps, 0);
+    std.test.assert(not s.running);
+    s.preset(app.Preset.RepeatedReflections);
+    std.test.assert_eq(s.network_index, app.NetworkChoice.OnePort);
+    return;
+  }
+
+  /** Two-port playback remains deterministic and history stays bounded. */
+  test_function two_port_playback() {
+    var a = app.State();
+    var b = app.State();
+    a.preset(app.Preset.TwoPortThrough);
+    b.preset(app.Preset.TwoPortThrough);
+    a.running = true;
+    b.running = true;
+    a.tick(3.0);
+    for (var tick: i64 = 0; tick < 6; tick += 1) {
+      b.tick(0.5);
+    }
+    std.test.assert_eq(a.simulation.steps, b.simulation.steps);
+    for (var cell: i64 = 0; cell <= 512; cell += 1) {
+      std.test.assert_eq(a.simulation.output_voltage(cell), b.simulation.output_voltage(cell));
+    }
+    a.credit = 0.5;
+    std.test.assert_eq(a.display_output_plus(0), a.simulation.output_plus(0));
+    std.test.assert_eq(a.display_output_minus(512), a.simulation.output_minus(512));
+    a.advance(512 * 40);
+    std.test.assert_eq(a.history.size(), 2048);
+    return;
+  }
+
+  /** Overflow pauses playback without adding a failed step to history. */
+  test_function two_port_overflow() {
+    var s = app.State();
+    s.preset(app.Preset.TwoPortThrough);
+    s.fields.set(app.Field.Amplitude, String("8"));
+    s.fields.set(app.Field.S21, String("1e308"));
+    s.apply();
+    s.advance(511);
+    var revision = s.revision;
+    s.running = true;
+    s.tick(1.0 / 512.0);
+    std.test.assert(s.revision > revision);
+    std.test.assert(not s.running);
+    std.test.assert(s.simulation.failed);
+    std.test.assert_eq(s.simulation.steps, 511);
+    std.test.assert_eq(s.credit, 0.0);
     return;
   }
 }

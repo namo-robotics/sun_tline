@@ -295,4 +295,146 @@ module model_tests {
 
     return;
   }
+
+  /** Creates a two-port experiment with matched outer terminations. */
+  function two_port_config() tline.Config {
+    var c = tline.Config();
+    c.network = tline.Network.TwoPort;
+    c.source_r = 50.0;
+    c.resistance = 50.0;
+    return c;
+  }
+
+  /** A through network adds no junction delay and samples the actual outer load. */
+  test_function two_port_arrival() {
+    var s = tline.Simulation(two_port_config());
+    s.advance(511);
+    near(s.output_plus(0), 0.0, 1e-12);
+    s.step();
+    near(s.plus(512), 0.5, 1e-12);
+    near(s.output_plus(0), 0.5, 1e-12);
+    near(s.minus(512), 0.0, 1e-12);
+    s.advance(511);
+    near(s.sample().load_v, 0.0, 1e-12);
+    s.step();
+    near(s.sample().load_v, 0.5, 1e-12);
+    near(s.sample().load_i, 0.01, 1e-12);
+    s.advance(2048);
+    near(s.voltage(0), 0.5, 1e-12);
+    return;
+  }
+
+  /** Exercises independent matrix entries and simultaneous arrivals using an open output load. */
+  test_function two_port_scattering() {
+    var c = two_port_config();
+    c.load = tline.Load.Open;
+    c.s11 = -0.25;
+    c.s21 = 2.0;
+    c.s12 = 0.3;
+    c.s22 = -0.4;
+    var s = tline.Simulation(c);
+    s.advance(512);
+    near(s.minus(512), -0.125, 1e-12);
+    near(s.output_plus(0), 1.0, 1e-12);
+    s.advance(1023);
+    near(s.output_minus(0), 0.0, 1e-12);
+    s.step();
+    near(s.output_minus(0), 1.0, 1e-12);
+    near(s.minus(512), 0.175, 1e-12);
+    near(s.output_plus(0), 0.6, 1e-12);
+    return;
+  }
+
+  /** Compares every termination through a two-port with one uninterrupted line of equal total length. */
+  test_function two_port_load_equivalence() {
+    for (var load_index: i64 = 0; load_index < app.LoadChoice.Count; load_index += 1) {
+      var c = two_port_config();
+      c.load = app.load(load_index);
+      var d = two_port_config();
+      d.network = tline.Network.OnePort;
+      d.length = 20.0;
+      d.cells = 1024;
+      d.load = app.load(load_index);
+      var s = tline.Simulation(c);
+      var reference = tline.Simulation(d);
+      for (var step: i64 = 0; step < 4096; step += 1) {
+        s.step();
+        reference.step();
+        near(s.sample().load_v, reference.sample().load_v, 1e-12);
+        near(s.sample().load_i, reference.sample().load_i, 1e-12);
+        near(s.voltage(0), reference.voltage(0), 1e-12);
+      }
+    }
+    return;
+  }
+
+  /** Checks pulse energy across a lossless junction and a matched attenuator. */
+  test_function two_port_energy() {
+    for (var mode: i64 = 0; mode < 2; mode += 1) {
+      var c = two_port_config();
+      c.wave = tline.Wave.Pulse;
+      c.load = tline.Load.Open;
+      c.source_r = 0.0;
+      c.s21 = mode == 0 ? 1.0 : 0.5;
+      c.s12 = c.s21;
+      var s = tline.Simulation(c);
+      s.advance(256);
+      var initial = s.energy();
+      s.advance(512);
+      near(s.energy(), initial * (mode == 0 ? 1.0 : 0.25), initial * 1e-10);
+      s.advance(2048 * 8);
+      if (mode == 0) {
+        near(s.energy(), initial, initial * 1e-10);
+      } else {
+        std.test.assert(s.energy() < initial * 1e-8);
+      }
+    }
+    return;
+  }
+
+  /** Preserves every source waveform across a through network without changing temporal sampling. */
+  test_function two_port_waveforms() {
+    for (var wave_index: i64 = 0; wave_index < app.WaveChoice.Count; wave_index += 1) {
+      var c = two_port_config();
+      c.wave = wave_index == app.WaveChoice.Step ? tline.Wave.Step : wave_index ==
+        app.WaveChoice.Pulse ? tline.Wave.Pulse : wave_index == app.WaveChoice.Sine ? tline.Wave.Sine : tline.Wave.SinePulse;
+      var s = tline.Simulation(c);
+      s.advance(1024);
+      for (var step: i64 = 0; step < 2048; step += 1) {
+        var expected = 0.5 * s.config.source(_convert<f64>(step) * s.dt);
+        near(s.sample().load_v, expected, 1e-12);
+        s.step();
+      }
+    }
+    return;
+  }
+
+  /** Rejects nonfinite coefficients only when active and preserves the last valid step on overflow. */
+  test_function two_port_numerical_range() {
+    var c = two_port_config();
+    c.s21 = 1e308;
+    c.amplitude = 8.0;
+    var s = tline.Simulation(c);
+    s.advance(511);
+    s.step();
+    std.test.assert(s.failed);
+    std.test.assert_eq(s.steps, 511);
+    near(s.output_voltage(0), 0.0, 1e-12);
+    near(s.plus(511), 4.0, 1e-12);
+    s.advance(10);
+    std.test.assert_eq(s.steps, 511);
+    var d = two_port_config();
+    d.s11 = 1e308;
+    d.s11 *= 10.0;
+    var rejected = false;
+    try {
+      d.validate();
+    } catch {
+      rejected = true;
+    }
+    std.test.assert(rejected);
+    d.network = tline.Network.OnePort;
+    d.validate();
+    return;
+  }
 }

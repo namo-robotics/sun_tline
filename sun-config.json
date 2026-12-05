@@ -6,7 +6,7 @@
       "name": "sun_tline",
       "path": "src/main.sun",
       "type": "binary",
-      "export": false,
+      "export": true,
       "compile_args": [
         "--dynamic",
         "-L${namo-robotics/sun_gobject}/lib/native",

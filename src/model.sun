@@ -1,17 +1,25 @@
 using std;
 using std.mem;
 
-/** Simulates a lossless line and passive series terminations without platform dependencies. */
+/** Simulates lossless lines, real scattering networks, and passive series terminations without platform dependencies. */
 public module tline {
 
   /** Selects the termination across the line's two conductors. */
   public enum Load { Open, Short, Resistor, Capacitor, Inductor, RC, RL, RLC }
+
+  /** Selects a single terminated line or two lines joined by a scattering network. */
+  public enum Network { OnePort, TwoPort }
 
   /** Selects a source switched on at simulation time zero. */
   public enum Wave { Step, Pulse, Sine, SinePulse }
 
   /** Stores physical parameters in SI units and the numerical resolution. */
   public class Config {
+    public var network: Network = Network.OnePort;
+    public var s11: f64 = 0.0;
+    public var s21: f64 = 1.0;
+    public var s12: f64 = 1.0;
+    public var s22: f64 = 0.0;
     public var load: Load = Load.Resistor;
     public var wave: Wave = Wave.Step;
     public var amplitude: f64 = 1.0;
@@ -60,6 +68,11 @@ public module tline {
           1,
           "Use finite values, positive line parameters, nonnegative resistances, and 32–16384 cells."
         );
+      }
+      if (this.network == Network.TwoPort and
+        (not finite(this.s11) or not finite(this.s21) or not finite(this.s12) or
+          not finite(this.s22))) {
+        throw Error(1, "S-parameters must be finite signed linear coefficients.");
       }
       var dt = this.transit() / _convert<f64>(this.cells);
       if (not positive(dt) or not finite(2.0 * this.amplitude) or
@@ -163,6 +176,9 @@ public module tline {
     public var dt: f64;
     var forward: Vec<f64>;
     var backward: Vec<f64>;
+    var output_forward: Vec<f64>;
+    var output_backward: Vec<f64>;
+    public var failed: bool = false;
     var fh: i64 = 0;
     var bh: i64 = 0;
     var vc: f64 = 0.0;
@@ -176,6 +192,13 @@ public module tline {
       var a = make_heap_allocator();
       this.forward = Vec<f64>(a, config.cells + 1);
       this.backward = Vec<f64>(a, config.cells + 1);
+      var output_size = config.network == Network.TwoPort ? config.cells + 1 : 0;
+      this.output_forward = Vec<f64>(a, output_size);
+      this.output_backward = Vec<f64>(a, output_size);
+      for (var i: i64 = 0; i < output_size; i += 1) {
+        this.output_forward.push(0.0);
+        this.output_backward.push(0.0);
+      }
       for (var i: i64 = 0; i <= config.cells; i += 1) {
         this.forward.push(0.0);
         this.backward.push(0.0);
@@ -209,6 +232,33 @@ public module tline {
       return (this.plus(cell) - this.minus(cell)) / this.config.z;
     }
 
+    /** Samples the output line toward the load, or the sole line in one-port mode. */
+    public const method output_plus(cell: i64) f64 {
+      return this.config.network == Network.TwoPort ? this.output_forward[(this.fh + cell) %
+        this.output_forward.size()] : this.plus(cell);
+    }
+
+    /** Samples the output line toward the source, or the sole line in one-port mode. */
+    public const method output_minus(cell: i64) f64 {
+      return this.config.network == Network.TwoPort ? this.output_backward[(this.bh + cell) %
+        this.output_backward.size()] : this.minus(cell);
+    }
+
+    /** Returns output-line voltage; one-port mode uses the sole line. */
+    public const method output_voltage(cell: i64) f64 {
+      return this.output_plus(cell) + this.output_minus(cell);
+    }
+
+    /** Returns output-line current positive toward the load. */
+    public const method output_current(cell: i64) f64 {
+      return (this.output_plus(cell) - this.output_minus(cell)) / this.config.z;
+    }
+
+    /** Reserves numerical headroom for superposition, current conversion, and plot scaling. */
+    const method safe_wave(value: f64) bool {
+      return finite(4.0 * value) and finite(4.0 * value / this.config.z);
+    }
+
     /** Solves the passive load boundary with trapezoidal capacitor and inductor companions. */
     method reflect(incident: f64) f64 {
       if (this.config.load == Load.Open) {
@@ -227,27 +277,57 @@ public module tline {
       return incident - this.config.z * this.il;
     }
 
-    /** Advances exactly one cell transit, preserving both simultaneous boundary arrivals. */
+    /** Advances simultaneous boundaries without allocation; overflow preserves the last valid step. */
     public method step() void {
+      if (this.failed) {
+        return;
+      }
       var incoming_source = this.minus(1);
-      var incoming_load = this.plus(this.config.cells - 1);
-      this.steps += 1;
-      var launch = this.config.source(this.time()) *
+      var incoming_load = this.output_plus(this.config.cells - 1);
+      var a1 = this.plus(this.config.cells - 1);
+      var a2 = this.config.network == Network.TwoPort ? this.output_minus(1) : 0.0;
+      var launch = this.config.source(_convert<f64>(this.steps + 1) * this.dt) *
         (this.config.z / (this.config.source_r + this.config.z)) +
         ((this.config.source_r - this.config.z) / (this.config.source_r + this.config.z)) *
           incoming_source;
+      var old_vc = this.vc;
+      var old_vl = this.vl;
+      var old_il = this.il;
       var reflection = this.reflect(incoming_load);
+      var b1 = reflection;
+      var b2: f64 = 0.0;
+      if (this.config.network == Network.TwoPort) {
+        b1 = this.config.s11 * a1 + this.config.s12 * a2;
+        b2 = this.config.s21 * a1 + this.config.s22 * a2;
+      }
+      if (not this.safe_wave(launch) or not this.safe_wave(reflection) or not this.safe_wave(b1) or
+        not this.safe_wave(b2) or not finite(this.vc) or not finite(this.vl) or
+        not finite(this.il)) {
+        this.vc = old_vc;
+        this.vl = old_vl;
+        this.il = old_il;
+        this.failed = true;
+        return;
+      }
+      this.steps += 1;
       var size = this.forward.size();
       this.fh = (this.fh + size - 1) % size;
       this.bh = (this.bh + 1) % size;
       this.forward[this.fh] = launch;
-      this.backward[(this.bh + this.config.cells) % size] = reflection;
+      this.backward[(this.bh + this.config.cells) % size] = b1;
+      if (this.config.network == Network.TwoPort) {
+        this.output_forward[this.fh] = b2;
+        this.output_backward[(this.bh + this.config.cells) % size] = reflection;
+      }
     }
 
     /** Advances a fixed number of steps, useful for deterministic tests and playback. */
     public method advance(count: i64) void {
       for (var i: i64 = 0; i < count; i += 1) {
         this.step();
+        if (this.failed) {
+          return;
+        }
       }
     }
 
@@ -256,9 +336,9 @@ public module tline {
       return Sample(
         this.time(),
         this.voltage(0),
-        this.voltage(this.config.cells),
+        this.output_voltage(this.config.cells),
         this.current(0),
-        this.current(this.config.cells)
+        this.output_current(this.config.cells)
       );
     }
 
@@ -269,6 +349,14 @@ public module tline {
         var weight = i == 0 or i == this.config.cells ? 0.5 : 1.0;
         sum += weight * (this.plus(i) * this.plus(i) + this.minus(i) * this.minus(i)) * this.dt /
           this.config.z;
+      }
+      if (this.config.network == Network.TwoPort) {
+        for (var i: i64 = 0; i <= this.config.cells; i += 1) {
+          var weight = i == 0 or i == this.config.cells ? 0.5 : 1.0;
+          sum += weight *
+            (this.output_plus(i) * this.output_plus(i) +
+              this.output_minus(i) * this.output_minus(i)) * this.dt / this.config.z;
+        }
       }
       if (this.config.has_c()) {
         sum += 0.5 * this.config.capacitance * this.vc * this.vc;

@@ -51,9 +51,20 @@ public module charts {
   }
 
   /** Builds a spatial voltage or current plot with optional traveling components. */
-  function spatial(state: const ref app.State, current: bool) ui_drawing.Drawing throws {
+  function spatial(
+    state: const ref app.State,
+    current: bool,
+    output: bool
+  ) ui_drawing.Drawing throws {
+    var two_port = state.simulation.config.network == tline.Network.TwoPort;
+    var title = String(current ? "Current along the line" : "Voltage along the line");
+    if (two_port) {
+      title = String(
+        output ? (current ? "Output line — Current" : "Output line — Voltage") : (current ? "Input line — Current" : "Input line — Voltage")
+      );
+    }
     var f = plot.Figure(
-      String(current ? "Current along the line" : "Voltage along the line"),
+      title,
       String("Distance (m)"),
       String(current ? "Current (A)" : "Voltage (V)")
     );
@@ -82,8 +93,8 @@ public module charts {
     }
     for (var i: i64 = 0; i <= cells; i += stride) {
       var x = _convert<f64>(i) * state.simulation.config.length / _convert<f64>(cells);
-      var p = state.display_plus(i);
-      var m = state.display_minus(i);
+      var p = (output ? state.display_output_plus(i) : state.display_plus(i));
+      var m = (output ? state.display_output_minus(i) : state.display_minus(i));
       if (current) {
         p /= state.simulation.config.z;
         m /= -state.simulation.config.z;
@@ -94,8 +105,8 @@ public module charts {
     }
     // Include the exact load boundary even when display decimation does not divide the grid.
     if (cells % stride != 0) {
-      var p = state.display_plus(cells);
-      var m = state.display_minus(cells);
+      var p = (output ? state.display_output_plus(cells) : state.display_plus(cells));
+      var m = (output ? state.display_output_minus(cells) : state.display_minus(cells));
       if (current) {
         p /= state.simulation.config.z;
         m /= -state.simulation.config.z;
@@ -116,12 +127,17 @@ public module charts {
     var scale = current ? state.current_scale : state.voltage_scale;
     f.x_limits = Option.Some(plot.Limits(0.0, state.simulation.config.length));
     f.y_limits = Option.Some(plot.Limits(-scale, scale));
-    return f.draw(1090.0, 300.0);
+    return f.draw(two_port ? 540.0 : 1090.0, 420.0);
   }
 
   /** Applies the application palette to the toolkit's fixed SVG chrome for display and export alike. */
   public function document(state: const ref app.State) String throws {
     var drawing = draw(state);
+    return themed(drawing);
+  }
+
+  /** Applies the studio palette to any standalone circuit or plot drawing. */
+  function themed(drawing: const ref ui_drawing.Drawing) String throws {
     var content = drawing.svg();
     // Match only complete paint attributes; waveform colors and user labels are untouched.
     content.replace("fill=\"white\"", "fill=\"#0b1220\"");
@@ -131,9 +147,50 @@ public module charts {
     return content;
   }
 
-  /** Draws the source, two-conductor line, load, and two synchronized wave plots. */
+  /** Renders only wave panels when the circuit above them contains native editors. */
+  public function live_document(state: const ref app.State) String throws {
+    if (state.network_index != app.NetworkChoice.TwoPort) {
+      return document(state);
+    }
+    var d = ui_drawing.Drawing(1100.0, 420.0);
+    var current = state.plot_index == app.PlotChoice.Current;
+    var input = spatial(state, current, false);
+    d.place(5.0, 0.0, input);
+    if (state.simulation.config.network == tline.Network.TwoPort) {
+      var output = spatial(state, current, true);
+      d.place(555.0, 0.0, output);
+    }
+    return themed(d);
+  }
+
+  /** Draws one circuit side, with its conductors meeting the adjacent editable network block. */
+  public function circuit_document(state: const ref app.State, output: bool) String throws {
+    var d = ui_drawing.Drawing(260.0, 210.0);
+    var ink = String("#91a3bc");
+    var start = output ? 0.0 : 30.0;
+    var end = output ? 230.0 : 260.0;
+    d.line(start, 65.0, end, 65.0, ink, 2.0);
+    d.line(start, 145.0, end, 145.0, ink, 2.0);
+    d.text(130.0, 106.0, String(output ? "Output line →" : "Input line →"), 14.0, true, 0.0);
+    d.text(130.0, 38.0, `Z0 = ${state.simulation.config.z} ohm`, 13.0, true, 0.0);
+    d.text(130.0, 174.0, `${state.simulation.config.length} m`, 13.0, true, 0.0);
+    if (output) {
+      if (state.active_load != app.LoadChoice.Open) {
+        d.line(end, 65.0, end, 145.0, String("#73e2cb"), 4.0);
+      }
+      d.text(130.0, 196.0, app.load_name(state.active_load), 13.0, true, 0.0);
+    } else {
+      d.line(start, 65.0, start, 145.0, ink, 2.0);
+      d.circle(start, 105.0, 22.0, String("#23334b"));
+      d.text(start, 110.0, String("Vs"), 14.0, true, 0.0);
+      d.text(130.0, 196.0, `Rs = ${state.simulation.config.source_r} ohm`, 13.0, true, 0.0);
+    }
+    return themed(d);
+  }
+
+  /** Draws the circuit and the selected quantity for each line. */
   public function draw(state: const ref app.State) ui_drawing.Drawing throws {
-    var d = ui_drawing.Drawing(1100.0, 750.0);
+    var d = ui_drawing.Drawing(1100.0, 570.0);
     var ink = String("#91a3bc");
     d.text(
       30.0,
@@ -145,8 +202,23 @@ public module charts {
     );
     d.circle(65.0, 92.0, 22.0, String("#23334b"));
     d.text(65.0, 97.0, String("Vs"), 16.0, true, 0.0);
-    d.line(65.0, 70.0, 985.0, 70.0, ink, 2.0);
-    d.line(65.0, 114.0, 985.0, 114.0, ink, 2.0);
+    var two_port = state.simulation.config.network == tline.Network.TwoPort;
+    if (two_port) {
+      d.line(65.0, 70.0, 470.0, 70.0, ink, 2.0);
+      d.line(65.0, 114.0, 470.0, 114.0, ink, 2.0);
+      d.line(630.0, 70.0, 985.0, 70.0, ink, 2.0);
+      d.line(630.0, 114.0, 985.0, 114.0, ink, 2.0);
+      d.line(470.0, 70.0, 630.0, 70.0, ink, 2.0);
+      d.line(470.0, 114.0, 630.0, 114.0, ink, 2.0);
+      d.line(470.0, 70.0, 470.0, 114.0, ink, 2.0);
+      d.line(630.0, 70.0, 630.0, 114.0, ink, 2.0);
+      d.text(550.0, 97.0, String("1   [ S ]   2"), 16.0, true, 0.0);
+      d.text(320.0, 97.0, String("Input line →"), 14.0, true, 0.0);
+      d.text(790.0, 97.0, String("Output line →"), 14.0, true, 0.0);
+    } else {
+      d.line(65.0, 70.0, 985.0, 70.0, ink, 2.0);
+      d.line(65.0, 114.0, 985.0, 114.0, ink, 2.0);
+    }
     d.line(65.0, 70.0, 65.0, 76.0, ink, 2.0);
     d.line(65.0, 108.0, 65.0, 114.0, ink, 2.0);
     d.text(
@@ -160,27 +232,32 @@ public module charts {
     d.text(
       510.0,
       61.0,
-      `Z0 = ${state.simulation.config.z} ohm; length = ${state.simulation.config.length} m`,
+      `Z0 = ${state.simulation.config.z} ohm; ${state.simulation.config.length} m per line`,
       14.0,
       true,
       0.0
     );
-    d.text(
-      510.0,
-      97.0,
-      String("incident  →                       ←  reflected"),
-      16.0,
-      true,
-      0.0
-    );
-    if (state.active_load != 0) {
+    if (not two_port) {
+      d.text(
+        510.0,
+        97.0,
+        String("incident  →                       ←  reflected"),
+        16.0,
+        true,
+        0.0
+      );
+    }
+    if (state.active_load != app.LoadChoice.Open) {
       d.line(985.0, 70.0, 985.0, 114.0, String("#73e2cb"), 5.0);
     }
     d.text(900.0, 136.0, app.load_name(state.active_load), 14.0, true, 0.0);
-    var v = spatial(state, false);
-    var i = spatial(state, true);
-    d.place(5.0, 150.0, v);
-    d.place(5.0, 450.0, i);
+    var current = state.plot_index == app.PlotChoice.Current;
+    var input = spatial(state, current, false);
+    d.place(5.0, 150.0, input);
+    if (two_port) {
+      var output = spatial(state, current, true);
+      d.place(555.0, 150.0, output);
+    }
     return d;
   }
 }
