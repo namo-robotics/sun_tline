@@ -220,7 +220,14 @@ with `sudo apt install ./build/sun-tline_amd64.deb` and launch **Sun Tline** fro
 desktop menu. The macOS DMG contains an app to drag into Applications. It is ad-hoc
 signed, not notarized; macOS may require approving it in Privacy & Security.
 
-CI validates both platforms, builds packages, and updates the same private `dev`
+The Linux CI job uses `ghcr.io/namo-robotics/sun-dev:ubuntu26.04-llvm20` from
+`sun_infra`. It supplies LLVM and the complete musl C/C++ toolchain needed to
+build the static `sun_viewc` host tool. The job installs the published Sun compiler,
+application libraries, and headless test tools on top. GHCR access uses the job
+token with `packages: read`; the `sun-dev` package must grant this repository read
+access if it is private. macOS uses the native Homebrew toolchain.
+
+CI validates both platforms, builds packages, and updates the same private `dev
 prerelease only when both platform jobs succeed. Each successful publication
 replaces the package, checksum, and provenance assets and moves the `dev` tag
 to the tested commit. Pushes to `main` and manual

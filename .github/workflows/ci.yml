@@ -17,12 +17,25 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    container: ubuntu:26.04
+    permissions:
+      contents: read
+      packages: read
+    # The shared image supplies LLVM and the complete musl toolchain for sun_viewc.
+    container:
+      image: ghcr.io/namo-robotics/sun-dev:ubuntu26.04-llvm20
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user 0
     steps:
-      - name: Install native build tools
+      - name: Install application libraries and test tools
         run: |
           apt-get update
-          apt-get install -y git curl ca-certificates build-essential clang cmake ninja-build python3 pkg-config libgirepository1.0-dev gobject-introspection libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libx11-dev libxext-dev libgtk-4-dev librsvg2-dev xvfb xauth dbus-x11 dpkg-dev libfile-fcntllock-perl libfontconfig1 fonts-dejavu-core perl
+          apt-get install -y libgirepository1.0-dev gobject-introspection libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libx11-dev libxext-dev libgtk-4-dev librsvg2-dev xvfb xauth dbus-x11 dpkg-dev libfile-fcntllock-perl libfontconfig1 fonts-dejavu-core perl
+      - name: Verify static host-tool prerequisites
+        run: |
+          x86_64-linux-musl-gcc --version
+          test -f "$(x86_64-linux-musl-g++ -print-file-name=libstdc++.a)"
       - uses: actions/checkout@v4
       - name: Install compiler and build Git dependencies
         run: |
